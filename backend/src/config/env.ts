@@ -72,10 +72,6 @@ if (isProduction) {
     "CONTACT_GMAIL_SMTP_APP_PASSWORD",
     "CONTACT_INQUIRY_EMAIL_TO",
     "TURNSTILE_SECRET_KEY",
-    "R2_ACCOUNT_ID",
-    "R2_ACCESS_KEY_ID",
-    "R2_SECRET_ACCESS_KEY",
-    "R2_BUCKET_NAME",
   ];
   const missingSettings = requiredProductionSettings.filter((name) => !process.env[name]?.trim());
   if (missingSettings.length) {
