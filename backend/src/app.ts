@@ -66,6 +66,7 @@ import adminBillingClaimsRoutes from "./routes/admin/billing-claims.routes";
 import adminEmergencyDepartmentRoutes from "./routes/admin/emergency-department.routes";
 import adminHomeGalleryRoutes from "./routes/admin/home-gallery.routes";
 import adminCmsBulkRoutes from "./routes/admin/cms-bulk.routes";
+import emergencyDepartmentOccupancyIntegrationRoutes from "./routes/integrations/emergency-department.routes";
 
 export function createApp() {
   const app = express();
@@ -129,6 +130,7 @@ export function createApp() {
   app.use("/api/public/emergency-department", publicEmergencyDepartmentRoutes);
   app.use("/api/public/home-gallery", publicHomeGalleryRoutes);
   app.use("/api/admin/news", adminNewsRoutes);
+  app.use("/api/integrations/emergency-department/occupancy", emergencyDepartmentOccupancyIntegrationRoutes);
   app.use("/api/admin/announcements", adminAnnouncementsRoutes);
   app.use("/api/admin/events", adminEventsRoutes);
   app.use("/api/admin/pages", adminPagesRoutes);

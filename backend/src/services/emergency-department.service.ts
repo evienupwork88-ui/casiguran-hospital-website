@@ -65,6 +65,23 @@ export async function getEmergencyDepartmentContent(): Promise<EmergencyDepartme
   return mapRow(await getRow());
 }
 
+const OCCUPANCY_STALE_AFTER_MS = 3 * 60 * 1000;
+
+export async function getEmergencyDepartmentOccupancy(): Promise<{ occupiedBeds: number | null; syncedAt: string | null }> {
+  const { data, error } = await supabase
+    .from("emergency_department_occupancy_sync")
+    .select("occupied_beds, synced_at")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to load Emergency Department bed occupancy: ${error.message}`);
+  if (!data) return { occupiedBeds: null, syncedAt: null };
+  const syncedAt = new Date(data.synced_at);
+  if (Number.isNaN(syncedAt.getTime()) || Date.now() - syncedAt.getTime() > OCCUPANCY_STALE_AFTER_MS) {
+    return { occupiedBeds: null, syncedAt: null };
+  }
+  return { occupiedBeds: data.occupied_beds, syncedAt: data.synced_at };
+}
+
 export async function updateEmergencyDepartmentContent(input: UpdateEmergencyDepartmentInput, updatedById: string): Promise<EmergencyDepartmentContentRecord> {
   const { data, error } = await supabase
     .from("emergency_department_content")
@@ -81,6 +98,13 @@ export async function updateEmergencyDepartmentContent(input: UpdateEmergencyDep
     .single();
   if (error) throw new Error(`Failed to save Emergency Department content: ${error.message}`);
   return mapRow(data);
+}
+
+export async function syncEmergencyDepartmentOccupancy(occupiedBeds: number): Promise<void> {
+  const { data, error } = await supabase
+    .from("emergency_department_occupancy_sync")
+    .upsert({ id: 1, occupied_beds: occupiedBeds, synced_at: new Date().toISOString() }, { onConflict: "id" });
+  if (error) throw new Error(`Failed to sync Emergency Department bed occupancy: ${error.message}`);
 }
 
 function validateImage(file: UploadedImage): { extension: string; mime: string; buffer?: Buffer } {

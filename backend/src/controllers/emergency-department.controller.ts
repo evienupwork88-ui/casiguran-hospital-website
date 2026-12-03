@@ -3,14 +3,21 @@ import { AppError } from "../utils/AppError";
 import {
   addEmergencyDepartmentImages,
   getEmergencyDepartmentContent,
+  getEmergencyDepartmentOccupancy,
   removeEmergencyDepartmentImage,
   replaceEmergencyDepartmentChart,
+  syncEmergencyDepartmentOccupancy,
   updateEmergencyDepartmentContent,
 } from "../services/emergency-department.service";
-import type { UpdateEmergencyDepartmentInput } from "../validation/emergency-department.schema";
+import type { UpdateEmergencyDepartmentInput, SyncEmergencyDepartmentOccupancyInput } from "../validation/emergency-department.schema";
 
 export async function getPublicEmergencyDepartment(_req: Request, res: Response) {
   res.status(200).json({ item: await getEmergencyDepartmentContent() });
+}
+
+export async function getPublicEmergencyDepartmentOccupancy(_req: Request, res: Response) {
+  res.setHeader("Cache-Control", "no-store, private");
+  res.status(200).json({ item: await getEmergencyDepartmentOccupancy() });
 }
 
 export async function getAdminEmergencyDepartment(_req: Request, res: Response) {
@@ -21,6 +28,12 @@ export async function updateAdminEmergencyDepartment(req: Request, res: Response
   if (!req.user) throw new AppError(401, "Not authenticated", "UNAUTHENTICATED");
   const item = await updateEmergencyDepartmentContent(req.body as UpdateEmergencyDepartmentInput, req.user.id);
   res.status(200).json({ item });
+}
+
+export async function syncEmergencyDepartmentOccupancyController(req: Request, res: Response) {
+  const input = req.body as SyncEmergencyDepartmentOccupancyInput;
+  await syncEmergencyDepartmentOccupancy(input.occupiedBeds);
+  res.status(204).end();
 }
 
 export async function addAdminEmergencyDepartmentImages(req: Request, res: Response) {

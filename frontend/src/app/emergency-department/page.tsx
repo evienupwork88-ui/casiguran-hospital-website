@@ -4,11 +4,16 @@ import { useEffect, useState } from "react";
 import { CalendarDays, ClipboardList, Stethoscope } from "lucide-react";
 import Link from "next/link";
 import { PublicShell } from "@/components/public/site-shell";
-import { getPublicEmergencyDepartment, type EmergencyDepartmentContent } from "@/lib/api/emergency-department";
+import {
+  getPublicEmergencyDepartment,
+  getPublicEmergencyDepartmentOccupancy,
+  type EmergencyDepartmentContent,
+} from "@/lib/api/emergency-department";
 
 export default function EmergencyDepartmentPage() {
   const [content, setContent] = useState<EmergencyDepartmentContent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [occupiedBeds, setOccupiedBeds] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -26,6 +31,60 @@ export default function EmergencyDepartmentPage() {
     void loadPage();
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    let active = true;
+    let timer: number;
+
+    async function refreshOccupancy() {
+      try {
+        const data = await getPublicEmergencyDepartmentOccupancy();
+        if (active) {
+          setOccupiedBeds(data.occupiedBeds);
+        }
+      } catch {
+        if (active) {
+          setOccupiedBeds(null);
+        }
+      } finally {
+        if (active) timer = window.setTimeout(() => void refreshOccupancy(), 30_000);
+      }
+    }
+
+    void refreshOccupancy();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const occupancyStatus = occupiedBeds === null
+    ? {
+        label: "Occupancy unavailable",
+        message: "Live ER occupancy could not be verified. Please contact the Emergency Department directly.",
+        panelClass: "border-slate-300 bg-slate-50 text-slate-800",
+        lightClass: "bg-slate-400",
+      }
+    : occupiedBeds >= 3
+    ? {
+        label: "Critical",
+        message: "All 3 ER beds are occupied or the unit is over capacity.",
+        panelClass: "border-red-300 bg-gradient-to-r from-red-50 via-rose-50 to-white text-red-950 shadow-[0_10px_35px_rgba(220,38,38,0.12)]",
+        lightClass: "bg-red-600",
+      }
+    : occupiedBeds === 2
+      ? {
+          label: "Near capacity",
+          message: "2 of 3 ER beds are occupied.",
+          panelClass: "border-amber-300 bg-amber-50 text-amber-950",
+          lightClass: "bg-amber-500 motion-safe:animate-pulse",
+        }
+      : {
+          label: "Normal operations",
+          message: `${occupiedBeds} of 3 ER beds occupied.`,
+          panelClass: "border-emerald-300 bg-emerald-50 text-emerald-950",
+          lightClass: "bg-emerald-600 motion-safe:animate-pulse",
+        };
+
 
   return (
     <PublicShell title={content?.title || "Emergency Department"} heroImages={content?.coverImages.map((image) => image.url)}>
@@ -39,6 +98,52 @@ export default function EmergencyDepartmentPage() {
           </div>
         ) : content ? (
           <div className="space-y-10">
+            <section role="status" aria-live="polite" className={`overflow-hidden rounded-2xl border p-5 sm:p-6 ${occupancyStatus.panelClass}`}>
+              {occupiedBeds === null ? (
+                <div className="flex items-center gap-4">
+                  <span aria-hidden="true" className={`h-5 w-5 shrink-0 rounded-full ring-4 ring-white/70 ${occupancyStatus.lightClass}`} />
+                  <div>
+                    <p className="text-sm font-bold uppercase tracking-wide">{occupancyStatus.label}</p>
+                    <p className="mt-1 text-sm">{occupancyStatus.message}</p>
+                    <p className="mt-1 text-xs opacity-80">Patient names and personal details are not displayed.</p>
+                  </div>
+                </div>
+              ) : occupiedBeds >= 3 ? (
+                <div className="flex flex-wrap items-center gap-5 sm:gap-6">
+                  <div className="relative flex h-16 w-16 shrink-0 items-center justify-center sm:h-20 sm:w-20" aria-hidden="true">
+                    <span className="er-status-beacon-wave absolute h-8 w-8 rounded-full bg-red-500/40" />
+                    <span className="er-status-beacon-wave er-status-beacon-wave-delayed absolute h-8 w-8 rounded-full bg-red-500/35" />
+                    <span className="er-status-beacon-core relative h-7 w-7 rounded-full border-4 border-white bg-red-600 sm:h-9 sm:w-9" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-700">Emergency room - Live capacity</p>
+                      <span className="rounded-full bg-red-700 px-2.5 py-1 text-[0.65rem] font-extrabold uppercase tracking-wider text-white">Critical</span>
+                    </div>
+                    <h2 className="mt-1 text-xl font-extrabold tracking-tight text-red-950 sm:text-2xl">ER at capacity</h2>
+                    <p className="mt-1 text-sm text-red-900">{occupancyStatus.message}</p>
+                  </div>
+                  <div className="flex min-w-32 items-baseline gap-1 rounded-xl border border-red-200 bg-white/80 px-4 py-2 shadow-sm">
+                    <span className="text-3xl font-black tabular-nums text-red-700">{occupiedBeds}</span>
+                    <span className="text-sm font-semibold text-red-900">/ 3 beds</span>
+                  </div>
+                  <div className="flex w-full flex-wrap justify-between gap-2 border-t border-red-200/80 pt-3 text-xs text-red-800">
+                    <span>Count-only ER Sheet sync - Website refreshes every 30 seconds</span>
+                    <span className="font-bold uppercase tracking-wider">Immediate attention required</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-4">
+                  <span aria-hidden="true" className={`h-5 w-5 shrink-0 rounded-full ring-4 ring-white/70 ${occupancyStatus.lightClass}`} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold uppercase tracking-wide">{occupancyStatus.label}</p>
+                    <p className="mt-1 text-sm">{occupancyStatus.message}</p>
+                    <p className="mt-1 text-xs opacity-80">Count-only ER Sheet sync - website refreshes every 30 seconds</p>
+                  </div>
+                  <span className="rounded-xl border border-current/15 bg-white/70 px-4 py-2 text-sm font-bold tabular-nums">{occupiedBeds} / 3 beds</span>
+                </div>
+              )}
+            </section>
             <div className="flex flex-wrap gap-3">
               {content.generalInformation || content.highlights.length ? (
                 <Link href="#general-information" className="rounded-xl bg-violet-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-800">Explore services</Link>

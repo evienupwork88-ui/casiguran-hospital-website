@@ -37,6 +37,11 @@ export async function getPublicEmergencyDepartment(): Promise<EmergencyDepartmen
   return (await parseJson<{ item: EmergencyDepartmentContent }>(response)).item;
 }
 
+export async function getPublicEmergencyDepartmentOccupancy(): Promise<{ occupiedBeds: number | null; syncedAt: string | null }> {
+  const response = await fetch(`${API_BASE_URL}/api/public/emergency-department/occupancy`, { cache: "no-store" });
+  return (await parseJson<{ item: { occupiedBeds: number | null; syncedAt: string | null } }>(response)).item;
+}
+
 export async function getAdminEmergencyDepartment(): Promise<EmergencyDepartmentContent> {
   const response = await fetch(`${API_BASE_URL}/api/admin/emergency-department`, { credentials: "include", cache: "no-store" });
   return (await parseJson<{ item: EmergencyDepartmentContent }>(response)).item;

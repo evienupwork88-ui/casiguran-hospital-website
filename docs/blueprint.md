@@ -245,6 +245,22 @@ Migration 0065 deletes legacy database-backed Contact Messages from the active d
 |---|---|---|---|---|
 | GET | `/api/admin/notifications` | Return role-appropriate change-request and security notifications | required | editor, admin |
 
+### Emergency Department Bed Occupancy
+| Method | Endpoint | Purpose | Auth | Role |
+|---|---|---|---|---|
+| GET | `/api/public/emergency-department/occupancy` | Return the current de-identified occupancy count, or `null` when the Sheet sync is stale | none | - |
+| POST | `/api/integrations/emergency-department/occupancy` | Receive only the current active-patient count from the bound Google Apps Script | bearer secret | integration |
+
+The bound Google Apps Script reads only the `ER ARRIVAL DATE`, `ER ARRIVAL TIME`,
+`ER EXIT DATE`, and `ER EXIT TIME` columns. A row is active when both arrival
+fields are present and both exit fields are not yet present. It sends only the
+count to the backend; patient names and other sheet fields are never sent to or
+stored by the website. An edit trigger syncs relevant changes and a one-minute
+trigger reconciles the count. The public page refreshes every 30 seconds and
+shows occupancy as unavailable after three minutes without a successful sync.
+The CMS no longer has a manual occupancy control. Green is 0-1 occupied beds,
+yellow is 2, and red with a motion-safe pulse is 3 or more.
+
 ### FAQs
 | Method | Endpoint | Purpose | Auth | Role |
 |---|---|---|---|---|

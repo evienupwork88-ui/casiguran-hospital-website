@@ -87,6 +87,8 @@ Migrations 0056–0060 add security hardening, immutable roles, protected audit 
 Migration 0066 replaces the old email-code password recovery flow with hashed, single-use, 10-minute reset links. Apply it before deploying the matching backend. Set `FRONTEND_URL` to the public frontend origin and configure the existing Gmail SMTP variables before enabling password reset.
 Migration 0067 creates the public `cdh-public-media` Supabase Storage bucket used for News, Updates, and Events cover-image uploads. Apply it before deploying the matching backend; uploads are validated and written by the API using its server-side service-role key.
 Migration 0069 adds grouped, price-free Radiology services and their Admin CMS. Apply it before deploying the matching backend and frontend.
+Migration 0072 adds the original Emergency Department occupied-bed field. Migration 0073 moves the live count source to the private Google Sheets sync table; the old column remains unused for compatibility.
+Migration 0073 adds the latest-count-only private state table used by the Google Sheets ER occupancy integration. Apply it before deploying that integration.
 Migration 0065 deletes all legacy Contact Messages from the active database and drops the unused `contact_messages` table; apply it after deploying the email-only Contact flow. Supabase-managed backups may retain older database snapshots until their configured retention period expires.
 Org chart image uploads allow up to 25 MB by default; Supabase Storage and the API hosting provider must also allow uploads of that size.
 
@@ -103,6 +105,10 @@ For uploaded News, Updates, and Events cover images, run
 [`migrations/0067_public_content_images.sql`](migrations/0067_public_content_images.sql).
 For grouped Radiology services and their Admin CMS, run
 [`migrations/0069_radiology_service_groups.sql`](migrations/0069_radiology_service_groups.sql).
+For Emergency Department bed occupancy, run
+[`migrations/0072_emergency_department_bed_occupancy.sql`](migrations/0072_emergency_department_bed_occupancy.sql).
+For count-only Google Sheets ER occupancy sync, run
+[`migrations/0073_er_sheet_occupancy_sync.sql`](migrations/0073_er_sheet_occupancy_sync.sql).
 For the Hospital History background image field, run
 [`migrations/0012_hospital_history_cover_image.sql`](migrations/0012_hospital_history_cover_image.sql).
 For the Trainings public page and Admin Console manager, run

@@ -21,3 +21,7 @@ export const updateEmergencyDepartmentSchema = z.object({
 });
 
 export type UpdateEmergencyDepartmentInput = z.infer<typeof updateEmergencyDepartmentSchema>;
+export const syncEmergencyDepartmentOccupancySchema = z.object({
+  occupiedBeds: z.number().int().min(0).max(2_147_483_647),
+}).strict();
+export type SyncEmergencyDepartmentOccupancyInput = z.infer<typeof syncEmergencyDepartmentOccupancySchema>;
