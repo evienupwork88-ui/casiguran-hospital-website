@@ -62,13 +62,7 @@ function syncErOccupancy() {
   const apiUrl = properties.getProperty("ER_OCCUPANCY_API_URL");
   const secret = properties.getProperty("ER_OCCUPANCY_SYNC_SECRET");
   if (!apiUrl || !secret) throw new Error("ER occupancy integration is missing its script properties.");
-  const parsedApiUrl = new URL(apiUrl);
-  if (
-    parsedApiUrl.protocol !== "https:"
-    || parsedApiUrl.pathname !== "/api/integrations/emergency-department/occupancy"
-    || parsedApiUrl.search
-    || parsedApiUrl.hash
-  ) {
+  if (!/^https:\/\/[^\s/?#]+\/api\/integrations\/emergency-department\/occupancy$/.test(apiUrl)) {
     throw new Error("ER_OCCUPANCY_API_URL must be the HTTPS occupancy integration endpoint.");
   }
 
