@@ -24,8 +24,8 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { getAdminNotifications, type AdminNotificationSummary } from "@/lib/api/admin-notifications";
-import { getMe, logout, type AuthUser } from "@/lib/api/auth";
+import { getAdminNotifications, markAdminNotificationsRead, type AdminNotificationSummary } from "@/lib/api/admin-notifications";
+import { ApiRequestError, getMe, logout, refreshSessionActivity, type AuthUser } from "@/lib/api/auth";
 import { isAdminOnlyPath } from "@/lib/admin-permissions";
 import { approveAndApplyChangeRequest, markRejectedChangeRequestRead, rejectChangeRequest } from "@/lib/api/admin-change-requests";
 import { ChangeRequestSummary } from "@/components/admin/change-request-summary";
@@ -86,6 +86,11 @@ function normalizeAdminPathname(pathname: string): string {
   return pathname.replace(/^\/[^/]+/, "/admin");
 }
 
+function getAdminLoginPath(pathname: string): string {
+  const adminPathSegment = pathname.split("/").filter(Boolean)[0] || "admin";
+  return `/${adminPathSegment}/login`;
+}
+
 function isNavigationPathActive(pathname: string, href: string): boolean {
   return pathname === href || (href !== "/admin/dashboard" && pathname.startsWith(`${href}/`));
 }
@@ -104,6 +109,11 @@ function formatNotificationTime(value: string): string {
   return Number.isNaN(date.getTime())
     ? value
     : date.toLocaleString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function isAfterReadThrough(createdAt: string, readThrough: string | null): boolean {
+  if (!readThrough) return true;
+  return new Date(createdAt).getTime() > new Date(readThrough).getTime();
 }
 
 export function AdminShell({
@@ -136,6 +146,8 @@ export function AdminShell({
   const [isShellLoggingOut, setIsShellLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const logoutInProgressRef = useRef(false);
+  const notificationPollingStoppedRef = useRef(false);
+  const notificationRefreshVersionRef = useRef(0);
   const [patientCareOpen, setPatientCareOpen] = useState(() => isPatientCarePath(activePathname));
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileMenuRef = useRef<HTMLElement>(null);
@@ -164,13 +176,101 @@ export function AdminShell({
   }, [user?.role]);
 
   const refreshAdminNotifications = useCallback(async () => {
+    if (notificationPollingStoppedRef.current) return;
+    const requestVersion = ++notificationRefreshVersionRef.current;
     try {
-      setAdminNotifications(await getAdminNotifications());
+      const notifications = await getAdminNotifications();
+      if (requestVersion !== notificationRefreshVersionRef.current) return;
+      setAdminNotifications(notifications);
       setNotificationError("");
     } catch (error) {
+      if (requestVersion !== notificationRefreshVersionRef.current) return;
+      if (error instanceof ApiRequestError && error.status === 401) {
+        notificationPollingStoppedRef.current = true;
+        setAdminNotifications(null);
+        setNotificationError("Your admin session has expired. Redirecting to sign in.");
+        router.replace(getAdminLoginPath(pathname));
+        return;
+      }
       setNotificationError(error instanceof Error ? error.message : "Unable to load notifications.");
     }
-  }, []);
+  }, [pathname, router]);
+
+  useEffect(() => {
+    let active = true;
+    let idleTimeoutMs = 15 * 60 * 1000;
+    let lastActivityAt = Date.now();
+    let lastHeartbeatAt = 0;
+    let heartbeatInProgress = false;
+    let idleTimer: number;
+
+    function expireSession() {
+      if (!active) return;
+      notificationPollingStoppedRef.current = true;
+      setAdminNotifications(null);
+      router.replace(getAdminLoginPath(pathname));
+    }
+
+    function scheduleIdleExpiration() {
+      window.clearTimeout(idleTimer);
+      const remaining = idleTimeoutMs - (Date.now() - lastActivityAt);
+      if (remaining <= 0) {
+        expireSession();
+        return;
+      }
+      idleTimer = window.setTimeout(expireSession, remaining);
+    }
+
+    async function sendActivityHeartbeat() {
+      if (heartbeatInProgress || !active) return;
+      heartbeatInProgress = true;
+      try {
+        const configuredIdleMinutes = await refreshSessionActivity();
+        if (!active) return;
+        idleTimeoutMs = configuredIdleMinutes * 60 * 1000;
+        lastHeartbeatAt = Date.now();
+        scheduleIdleExpiration();
+      } catch (error) {
+        if (!active) return;
+        if (error instanceof ApiRequestError && error.status === 401) {
+          expireSession();
+          return;
+        }
+        setNotificationError(error instanceof Error ? error.message : "Unable to refresh your admin session.");
+      } finally {
+        heartbeatInProgress = false;
+      }
+    }
+
+    function recordUserActivity() {
+      if (!active || document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastActivityAt >= idleTimeoutMs) {
+        expireSession();
+        return;
+      }
+      lastActivityAt = now;
+      scheduleIdleExpiration();
+      if (now - lastHeartbeatAt >= 30_000) void sendActivityHeartbeat();
+    }
+
+    const activityEvents = ["pointerdown", "pointermove", "keydown", "scroll", "touchstart"] as const;
+    for (const eventName of activityEvents) {
+      window.addEventListener(eventName, recordUserActivity, { passive: true });
+    }
+    document.addEventListener("visibilitychange", recordUserActivity);
+    scheduleIdleExpiration();
+    void sendActivityHeartbeat();
+
+    return () => {
+      active = false;
+      window.clearTimeout(idleTimer);
+      for (const eventName of activityEvents) {
+        window.removeEventListener(eventName, recordUserActivity);
+      }
+      document.removeEventListener("visibilitychange", recordUserActivity);
+    };
+  }, [pathname, router]);
 
   async function handleApproveChangeRequest(id: string) {
     setApprovalBusyId(id);
@@ -208,6 +308,24 @@ export function AdminShell({
       window.dispatchEvent(new Event("admin-notifications-updated"));
     } catch (error) {
       setNotificationError(error instanceof Error ? error.message : "Unable to update the notification.");
+    }
+  }
+
+  async function handleMarkAllNotificationsRead() {
+    setNotificationError("");
+    notificationRefreshVersionRef.current += 1;
+    try {
+      await markAdminNotificationsRead();
+      await refreshAdminNotifications();
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 401) {
+        notificationPollingStoppedRef.current = true;
+        setAdminNotifications(null);
+        setNotificationError("Your admin session has expired. Redirecting to sign in.");
+        router.replace(getAdminLoginPath(pathname));
+        return;
+      }
+      setNotificationError(error instanceof Error ? error.message : "Unable to mark notifications as read.");
     }
   }
 
@@ -282,8 +400,8 @@ export function AdminShell({
   }, [mobileOpen]);
 
   const totalNotifications =
-    (adminNotifications?.pendingRequestCount ?? 0) +
-    (adminNotifications?.securityAlertCount ?? 0) +
+    (adminNotifications?.unreadPendingRequestCount ?? 0) +
+    (adminNotifications?.unreadSecurityAlertCount ?? 0) +
     (adminNotifications?.rejectedChangeRequestUnreadCount ?? 0);
 
   async function handleLogout() {
@@ -586,7 +704,13 @@ export function AdminShell({
                   <div className="relative" ref={notificationsRef}>
                     <button
                       type="button"
-                      onClick={() => setIsNotificationsOpen((current) => !current)}
+                      onClick={() => {
+                        const opening = !isNotificationsOpen;
+                        setIsNotificationsOpen(opening);
+                        if (opening && (!adminNotifications || totalNotifications > 0)) {
+                          void handleMarkAllNotificationsRead();
+                        }
+                      }}
                       className={`relative inline-flex h-11 w-11 items-center justify-center rounded-xl border transition ${totalNotifications ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}
                       aria-label={totalNotifications ? `Notifications, ${totalNotifications} items need attention` : "Notifications"}
                       aria-expanded={isNotificationsOpen}
@@ -608,8 +732,8 @@ export function AdminShell({
                             <p className="mt-1 text-xs text-slate-500">
                               {totalNotifications
                                 ? [
-                                  adminNotifications?.pendingRequestCount ? `${adminNotifications.pendingRequestCount} change request${adminNotifications.pendingRequestCount === 1 ? "" : "s"}` : "",
-                                  adminNotifications?.securityAlertCount ? `${adminNotifications.securityAlertCount} security alert${adminNotifications.securityAlertCount === 1 ? "" : "s"}` : "",
+                                  adminNotifications?.unreadPendingRequestCount ? `${adminNotifications.unreadPendingRequestCount} change request${adminNotifications.unreadPendingRequestCount === 1 ? "" : "s"}` : "",
+                                  adminNotifications?.unreadSecurityAlertCount ? `${adminNotifications.unreadSecurityAlertCount} security alert${adminNotifications.unreadSecurityAlertCount === 1 ? "" : "s"}` : "",
                                   adminNotifications?.rejectedChangeRequestUnreadCount ? `${adminNotifications.rejectedChangeRequestUnreadCount} rejected request${adminNotifications.rejectedChangeRequestUnreadCount === 1 ? "" : "s"}` : "",
                                 ].filter(Boolean).join(" · ")
                                 : "You’re all caught up"}
@@ -640,21 +764,24 @@ export function AdminShell({
                           ) : null}
                           {adminNotifications.securityAlerts.length ? (
                             <ul className="divide-y divide-red-100 border-b border-slate-100 bg-red-50/60">
-                              {adminNotifications.securityAlerts.map((alert) => (
+                              {adminNotifications.securityAlerts.map((alert) => {
+                                const unread = isAfterReadThrough(alert.createdAt, adminNotifications.notificationReadThrough);
+                                return (
                                 <li key={alert.id} className="px-4 py-3">
                                   <div className="flex items-start gap-3">
-                                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${alert.severity === "high" ? "bg-red-600" : "bg-amber-500"}`} aria-hidden="true" />
+                                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${unread ? alert.severity === "high" ? "bg-red-600" : "bg-amber-500" : "bg-slate-300"}`} aria-hidden="true" />
                                     <div className="min-w-0 flex-1">
                                       <p className="text-sm font-semibold text-slate-900">{alert.title}</p>
                                       <p className="mt-1 text-xs leading-5 text-slate-700">{alert.summary}</p>
-                                      <p className="mt-1 text-[11px] text-slate-500">IP {alert.sourceIp} · {formatNotificationTime(alert.createdAt)}</p>
+                                      <p className="mt-1 text-[11px] text-slate-500">{unread ? "Unread" : "Read"} · IP {alert.sourceIp} · {formatNotificationTime(alert.createdAt)}</p>
                                       <Link href="/admin/audit-logs" onClick={() => setIsNotificationsOpen(false)} className="mt-2 inline-block text-xs font-semibold text-violet-800 hover:underline">
                                         Review audit history
                                       </Link>
                                     </div>
                                   </div>
                                 </li>
-                              ))}
+                                );
+                              })}
                             </ul>
                           ) : null}
                           {currentRole === "editor" && adminNotifications.rejectedChangeRequests.length ? (
@@ -680,13 +807,15 @@ export function AdminShell({
                           ) : null}
                           {adminNotifications.changeRequests.length ? (
                             <ul className="divide-y divide-amber-100 border-b border-slate-100 bg-amber-50/50">
-                              {adminNotifications.changeRequests.map((item) => (
+                              {adminNotifications.changeRequests.map((item) => {
+                                const unread = isAfterReadThrough(item.createdAt, adminNotifications.notificationReadThrough);
+                                return (
                                 <li key={item.id} className="px-4 py-3">
                                   <div className="flex items-start gap-3">
-                                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+                                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-amber-500" : "bg-slate-300"}`} aria-hidden="true" />
                                     <div className="min-w-0 flex-1">
                                       <p className="text-sm font-semibold text-slate-900">{item.resource} · {item.action}</p>
-                                      <p className="mt-0.5 text-xs text-slate-600">Requested by {item.requesterName} · {formatNotificationTime(item.createdAt)}</p>
+                                      <p className="mt-0.5 text-xs text-slate-600">{unread ? "Unread" : "Read"} · Requested by {item.requesterName} · {formatNotificationTime(item.createdAt)}</p>
                                       <details className="mt-2">
                                         <summary className="cursor-pointer text-xs font-semibold text-violet-800">Review proposed change</summary>
                                         <ChangeRequestSummary item={item} />
@@ -701,7 +830,8 @@ export function AdminShell({
                                     </div>
                                   </div>
                                 </li>
-                              ))}
+                                );
+                              })}
                             </ul>
                           ) : null}
                           {!adminNotifications.securityAlerts.length && !adminNotifications.changeRequests.length && !adminNotifications.rejectedChangeRequests.length ? (

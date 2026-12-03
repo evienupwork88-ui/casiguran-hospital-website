@@ -1,3 +1,4 @@
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { getCsrfToken } from "./auth";
 
 export type DentalHighlight = {
@@ -61,6 +62,7 @@ export async function uploadDentalImages(files: File[]): Promise<DentalContent> 
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
+  appendImageAttributions(formData, files);
   const response = await fetch(`${API_BASE_URL}/api/admin/dental/images`, {
     method: "POST",
     credentials: "include",
@@ -88,6 +90,7 @@ export async function uploadDentalOrganizationalChart(file: File): Promise<Denta
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   formData.set("chartImage", file);
+  appendImageAttributions(formData, [file]);
   const response = await fetch(`${API_BASE_URL}/api/admin/dental/organizational-chart-image`, {
     method: "PUT",
     credentials: "include",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { ImageAttributionCaption } from "@/components/public/credited-image";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
@@ -93,6 +94,7 @@ export function OrganizationalChartImageViewer({
         </button>
       </div>
       {children}
+      <ImageAttributionCaption src={src} />
       {isViewerOpen ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-2 sm:p-5"
@@ -166,6 +168,7 @@ export function OrganizationalChartImageViewer({
                 style={{ width: `${zoom * 100}%` }}
                 draggable={false}
               />
+              <ImageAttributionCaption src={src} />
             </div>
           </div>
         </div>

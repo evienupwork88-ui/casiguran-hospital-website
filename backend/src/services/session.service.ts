@@ -14,6 +14,7 @@ export interface SessionRecord {
   id: string;
   adminUserId: string;
   expiresAt: string;
+  lastActivityAt: string;
   mfaVerifiedAt: string | null;
   mfaSetupSecretEncrypted: string | null;
   mfaSetupExpiresAt: string | null;
@@ -32,13 +33,15 @@ export async function createSession(
 ): Promise<{ rawToken: string; expiresAt: Date }> {
   const rawToken = crypto.randomBytes(32).toString("hex");
   const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + env.preAuthSessionTtlMinutes * 60 * 1000);
+  const createdAt = new Date();
+  const expiresAt = new Date(createdAt.getTime() + env.preAuthSessionTtlMinutes * 60 * 1000);
 
   const { error } = await supabase.from("sessions").insert({
     token_hash: tokenHash,
     admin_user_id: adminUserId,
     user_agent: meta.userAgent ?? null,
     ip_address: meta.ipAddress ?? null,
+    last_activity_at: createdAt.toISOString(),
     expires_at: expiresAt.toISOString(),
   });
 
@@ -59,14 +62,19 @@ export async function findValidSession(rawToken: string): Promise<SessionRecord 
 
   const { data, error } = await supabase
     .from("sessions")
-    .select("id, admin_user_id, expires_at, revoked_at, mfa_verified_at, mfa_setup_secret_encrypted, mfa_setup_expires_at")
+    .select("id, admin_user_id, expires_at, last_activity_at, revoked_at, mfa_verified_at, mfa_setup_secret_encrypted, mfa_setup_expires_at")
     .eq("token_hash", tokenHash)
     .is("revoked_at", null)
     .maybeSingle();
 
   if (error || !data) return null;
 
-  if (new Date(data.expires_at).getTime() < Date.now()) {
+  const now = Date.now();
+  const lastActivityAt = new Date(data.last_activity_at).getTime();
+  if (
+    new Date(data.expires_at).getTime() <= now
+    || now - lastActivityAt >= env.sessionIdleTimeoutMinutes * 60 * 1000
+  ) {
     return null;
   }
 
@@ -74,10 +82,33 @@ export async function findValidSession(rawToken: string): Promise<SessionRecord 
     id: data.id,
     adminUserId: data.admin_user_id,
     expiresAt: data.expires_at,
+    lastActivityAt: data.last_activity_at,
     mfaVerifiedAt: data.mfa_verified_at,
     mfaSetupSecretEncrypted: data.mfa_setup_secret_encrypted,
     mfaSetupExpiresAt: data.mfa_setup_expires_at,
   };
+}
+
+export async function recordSessionActivity(sessionId: string, adminUserId: string): Promise<string | null> {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const idleCutoff = new Date(now.getTime() - env.sessionIdleTimeoutMinutes * 60 * 1000).toISOString();
+  const { data, error } = await supabase
+    .from("sessions")
+    .update({ last_activity_at: nowIso })
+    .eq("id", sessionId)
+    .eq("admin_user_id", adminUserId)
+    .is("revoked_at", null)
+    .gt("expires_at", nowIso)
+    .gt("last_activity_at", idleCutoff)
+    .select("expires_at")
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to update session activity: ${error.message}`);
+  }
+
+  return data?.expires_at ?? null;
 }
 
 export async function revokeSession(rawToken: string): Promise<void> {

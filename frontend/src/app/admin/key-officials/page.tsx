@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Images } from "lucide-react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
 import {
   getAdminKeyOfficials,
   updateKeyOfficial,
   type KeyOfficialItem,
 } from "@/lib/api/key-officials";
 import { useNotifications } from "@/components/providers/notification-provider";
+import { appendImageAttributions } from "@/lib/image-attribution";
 
 const emptyOfficialSlots: KeyOfficialItem["slug"][] = [
   "chief-of-hospital",
@@ -66,7 +68,10 @@ export default function AdminKeyOfficialsPage() {
       }
       formData.append("removePhoto", String(removePhotos[official.slug] ?? false));
       const photo = photos[official.slug];
-      if (photo) formData.append("photo", photo);
+      if (photo) {
+        formData.append("photo", photo);
+        appendImageAttributions(formData, [photo]);
+      }
 
       const saved = await updateKeyOfficial(official.slug, formData);
       setOfficials((current) => current.map((item) => item.slug === saved.slug ? saved : item));
@@ -134,6 +139,7 @@ export default function AdminKeyOfficialsPage() {
                         className="mt-2 block w-full text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:font-semibold file:text-violet-800"
                       />
                     </label>
+                    <ImageAttributionFields files={photo ? [photo] : []} />
                     {official.photoUrl ? (
                       <button type="button" onClick={() => { setRemovePhotos((current) => ({ ...current, [slug]: !isRemovingPhoto })); setPhotos((current) => ({ ...current, [slug]: null })); }} className="mt-2 text-xs font-semibold text-red-700 hover:text-red-800">
                         {isRemovingPhoto ? "Keep current photo" : "Remove current photo"}

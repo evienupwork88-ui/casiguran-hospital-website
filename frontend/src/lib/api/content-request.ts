@@ -1,4 +1,5 @@
 import { getCsrfToken } from "./auth";
+import { appendImageAttributions } from "@/lib/image-attribution";
 
 export function createContentRequest(input: Record<string, unknown> & { coverImage?: File | null }) {
   const { coverImage, ...fields } = input;
@@ -16,5 +17,6 @@ export function createContentRequest(input: Record<string, unknown> & { coverIma
     if (value !== undefined && value !== null) body.append(key, String(value));
   }
   body.append("coverImage", coverImage);
+  appendImageAttributions(body, [coverImage]);
   return { headers, body };
 }

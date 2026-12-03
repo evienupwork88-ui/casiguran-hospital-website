@@ -1,3 +1,4 @@
+import { getImageAttribution } from "./image-attribution.service";
 import crypto from "node:crypto";
 import { env } from "../config/env";
 import { supabase } from "../config/supabase";
@@ -125,6 +126,8 @@ async function uploadImage(file: UploadedImage, pathPrefix: string) {
   const { error } = await supabase.storage.from(env.storageBucketName).upload(path, file.buffer, {
     contentType: mime,
     cacheControl: "3600",
+
+    metadata: { sourceCredit: getImageAttribution(file) },
     upsert: false,
   });
   if (error) throw new Error(`Failed to upload Emergency Department image: ${error.message}`);
@@ -186,6 +189,8 @@ export async function replaceEmergencyDepartmentChart(file: UploadedImage, updat
   const { error: uploadError } = await supabase.storage.from(env.storageBucketName).upload(path, validated.buffer ?? file.buffer, {
     contentType: validated.mime,
     cacheControl: "3600",
+
+    metadata: { sourceCredit: getImageAttribution(file) },
     upsert: false,
   });
   if (uploadError) throw new Error(`Failed to upload Emergency Department chart: ${uploadError.message}`);

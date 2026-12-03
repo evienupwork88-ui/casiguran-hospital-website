@@ -130,6 +130,22 @@ export async function getMe(): Promise<AuthUser> {
   return data.user;
 }
 
+export async function refreshSessionActivity(): Promise<number> {
+  const csrfToken = getCsrfToken();
+  if (!csrfToken) throw new ApiRequestError("Not authenticated", 401);
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/activity`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "x-csrf-token": csrfToken },
+  });
+  const data = await parseJson<{ idleTimeoutMinutes: number }>(response);
+  if (!Number.isInteger(data.idleTimeoutMinutes) || data.idleTimeoutMinutes < 1) {
+    throw new Error("Invalid session activity response.");
+  }
+  return data.idleTimeoutMinutes;
+}
+
 export async function logout(): Promise<void> {
   const csrfToken = getCsrfToken();
   const headers: Record<string, string> = {

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { completePasswordReset, requestPasswordReset } from "../services/password-reset.service";
 import type { Request, Response } from "express";
 import { verifyCredentials } from "../services/auth.service";
-import { createSession, revokeSession } from "../services/session.service";
+import { createSession, recordSessionActivity, revokeSession } from "../services/session.service";
 import { getLoginLock, clearLoginFailures, recordLoginFailure } from "../services/login-throttle.service";
 import { beginMfaSetup, completeMfaSetup, verifyMfaLogin } from "../services/mfa.service";
 import { env } from "../config/env";
@@ -114,6 +114,26 @@ export async function me(req: Request, res: Response) {
   });
 }
 
+export async function refreshSessionActivity(req: Request, res: Response) {
+  if (!req.user || !req.session) throw new AppError(401, "Not authenticated", "UNAUTHENTICATED");
+
+  const rawToken = req.cookies?.[env.sessionCookieName];
+  const csrfToken = req.cookies?.[env.csrfCookieName];
+  if (!rawToken || !csrfToken) throw new AppError(401, "Not authenticated", "UNAUTHENTICATED");
+
+  const expiresAt = await recordSessionActivity(req.session.id, req.user.id);
+  if (!expiresAt) throw new AppError(401, "Not authenticated", "UNAUTHENTICATED");
+
+  const maxAgeMs = Math.max(0, Math.min(
+    env.sessionIdleTimeoutMinutes * 60 * 1000,
+    new Date(expiresAt).getTime() - Date.now(),
+  ));
+  res.setHeader("Cache-Control", "private, no-store");
+  res.cookie(env.sessionCookieName, rawToken, cookieOptions(maxAgeMs, true));
+  res.cookie(env.csrfCookieName, csrfToken, cookieOptions(maxAgeMs, false));
+  res.status(200).json({ idleTimeoutMinutes: env.sessionIdleTimeoutMinutes });
+}
+
 export async function startMfaSetup(req: Request, res: Response) {
   if (!req.user || !req.session) throw new AppError(401, "Not authenticated", "UNAUTHENTICATED");
   const setup = await beginMfaSetup(req.user, req.session.id);
@@ -131,6 +151,8 @@ export async function finishMfaSetup(req: Request, res: Response) {
     await recordInvalidMfaAttempt(error, req.user.email, req.ip ?? "unknown", res);
     throw error;
   }
+  const expiresAt = await recordSessionActivity(req.session.id, req.user.id);
+  if (!expiresAt) throw new AppError(401, "Not authenticated", "UNAUTHENTICATED");
   await clearLoginThrottleAfterMfa(req.user.email, req.ip ?? "unknown");
   const csrfToken = setVerifiedSessionCookies(res, enrollment.rawToken);
   res.setHeader("Cache-Control", "private, no-store");
@@ -151,6 +173,8 @@ export async function verifyMfa(req: Request, res: Response) {
     throw error;
   }
 
+  const expiresAt = await recordSessionActivity(req.session.id, req.user.id);
+  if (!expiresAt) throw new AppError(401, "Not authenticated", "UNAUTHENTICATED");
   await clearLoginThrottleAfterMfa(req.user.email, ipAddress);
   const csrfToken = setVerifiedSessionCookies(res, rawToken);
   res.status(200).json({ message: "MFA verified", csrfToken });
@@ -183,7 +207,10 @@ async function clearLoginThrottleAfterMfa(email: string, ipAddress: string) {
 }
 
 function setVerifiedSessionCookies(res: Response, rawToken: string) {
-  const maxAgeMs = env.sessionTtlHours * 60 * 60 * 1000;
+  const maxAgeMs = Math.min(
+    env.sessionIdleTimeoutMinutes * 60 * 1000,
+    env.sessionTtlHours * 60 * 60 * 1000,
+  );
   res.cookie(env.sessionCookieName, rawToken, cookieOptions(maxAgeMs, true));
   const csrfToken = crypto.randomBytes(24).toString("hex");
   res.cookie(env.csrfCookieName, csrfToken, cookieOptions(maxAgeMs, false));

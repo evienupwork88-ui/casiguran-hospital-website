@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/public/site-shell";
+import { CreditedImage } from "@/components/public/credited-image";
 import { getPublicDocuments, type DocumentItem } from "@/lib/api/documents";
 
 function PolicyDocument({ document }: { document: DocumentItem }) {
@@ -26,8 +27,7 @@ function PolicyDocument({ document }: { document: DocumentItem }) {
             />
           ) : isImage ? (
             <div className="flex max-h-[75dvh] justify-center overflow-auto overscroll-contain rounded-xl bg-slate-50 p-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={fileUrl} alt={document.title} className="max-h-full max-w-full object-contain" />
+              <CreditedImage src={fileUrl} alt={document.title} className="max-h-full max-w-full object-contain" />
             </div>
           ) : (
             <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-600">

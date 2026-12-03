@@ -1,3 +1,4 @@
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { getCsrfToken } from "./auth";
 
 export type PageItem = {
@@ -97,6 +98,7 @@ export async function addHospitalHistoryCoverImages(files: File[]): Promise<Page
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
+  appendImageAttributions(formData, files);
   const response = await fetch(`${API_BASE_URL}/api/admin/pages/hospital-history/cover-images`, {
     method: "POST",
     credentials: "include",

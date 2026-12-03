@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/public/site-shell";
+import { CreditedImage } from "@/components/public/credited-image";
 import { getPublicCitizensCharterSlideshow } from "@/lib/api/citizens-charter-slideshow";
 import { getPublicTrainings, type TrainingItem } from "@/lib/api/trainings";
 
@@ -42,7 +43,7 @@ export default function TrainingsPage() {
 
   return (
     <PublicShell title="Trainings" subtitle="Training opportunities and information from Casiguran District Hospital." heroImages={heroImages}>
-      <section className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8 sm:pt-10">
+      <section className="w-full px-5 pb-16 pt-8 sm:px-8 sm:pt-10 lg:px-12">
         {hasSlideshowError ? (
           <p role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             Header photos could not be loaded. Training information is still available.
@@ -67,8 +68,7 @@ export default function TrainingsPage() {
                 <>
                   {item.imageUrl ? (
                     <div className="flex aspect-[16/10] w-full items-center justify-center overflow-hidden bg-slate-50">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={item.imageUrl} alt="" className="h-full w-full object-contain" />
+                      <CreditedImage src={item.imageUrl} alt="" className="h-full w-full object-contain" figureClassName="m-0 h-full w-full" />
                     </div>
                   ) : (
                     <div aria-hidden="true" className="flex aspect-[16/10] items-center justify-center bg-violet-50 text-sm font-semibold uppercase tracking-[0.18em] text-violet-500">Training</div>

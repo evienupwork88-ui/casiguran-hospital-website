@@ -87,6 +87,8 @@ Migrations 0056–0060 add security hardening, immutable roles, protected audit 
 Migration 0066 replaces the old email-code password recovery flow with hashed, single-use, 10-minute reset links. Apply it before deploying the matching backend. Set `FRONTEND_URL` to the public frontend origin and configure the existing Gmail SMTP variables before enabling password reset.
 Migration 0067 creates the public `cdh-public-media` Supabase Storage bucket used for News, Updates, and Events cover-image uploads. Apply it before deploying the matching backend; uploads are validated and written by the API using its server-side service-role key.
 Migration 0069 adds grouped, price-free Radiology services and their Admin CMS. Apply it before deploying the matching backend and frontend.
+Migration 0070 adds server-enforced 15-minute Admin session inactivity expiration. Apply it before deploying the matching backend.
+Migration 0071 adds persistent Admin notification read state and the bulk mark-as-read endpoint. Apply it before deploying the matching backend.
 Migration 0072 adds the original Emergency Department occupied-bed field. Migration 0073 moves the live count source to the private Google Sheets sync table; the old column remains unused for compatibility.
 Migration 0073 adds the latest-count-only private state table used by the Google Sheets ER occupancy integration. Apply it before deploying that integration.
 Migration 0065 deletes all legacy Contact Messages from the active database and drops the unused `contact_messages` table; apply it after deploying the email-only Contact flow. Supabase-managed backups may retain older database snapshots until their configured retention period expires.
@@ -105,7 +107,11 @@ For uploaded News, Updates, and Events cover images, run
 [`migrations/0067_public_content_images.sql`](migrations/0067_public_content_images.sql).
 For grouped Radiology services and their Admin CMS, run
 [`migrations/0069_radiology_service_groups.sql`](migrations/0069_radiology_service_groups.sql).
-For Emergency Department bed occupancy, run
+For server-enforced Admin session inactivity expiration, run
+[`migrations/0070_admin_session_idle_expiration.sql`](migrations/0070_admin_session_idle_expiration.sql).
+For Admin notification read state and bulk mark-as-read, run
+[`migrations/0071_admin_notification_read_state.sql`](migrations/0071_admin_notification_read_state.sql).
+For Emergency Department bed occupancy status, run
 [`migrations/0072_emergency_department_bed_occupancy.sql`](migrations/0072_emergency_department_bed_occupancy.sql).
 For count-only Google Sheets ER occupancy sync, run
 [`migrations/0073_er_sheet_occupancy_sync.sql`](migrations/0073_er_sheet_occupancy_sync.sql).
@@ -221,6 +227,10 @@ WHERE admin_user_id = '<verified-admin-user-uuid>' AND revoked_at IS NULL;
 Database row audit logs contain table, operation, primary-key identity, database role, and changed column names only; they do not store row values or contact-message contents. Existing public tables are covered when migration 0056 is applied. Any future public table must attach `public.audit_public_table_change()` to its `INSERT`, `UPDATE`, and `DELETE` operations in its migration.
 
 Migration 0058 blocks update, delete, and truncate operations on both audit tables for the application, and retains staff IDs in historical request logs when a staff account is removed. New request and database audit events enter a durable archive queue in the same database transaction. Configure all four `R2_*` variables in `backend/.env` to send one checksummed JSON object per event to a private Cloudflare R2 bucket; failed uploads retry with backoff. R2's documented S3 compatibility does not support Object Lock, so this is a separate archive with conditional no-overwrite writes, not a WORM guarantee. Use a dedicated bucket/account and restrict who can access its credentials. Admin notifications show when archiving is disabled or the queue has pending events.
+
+In production, the backend refuses to start unless the R2 archive, password-reset/security-alert SMTP, contact SMTP, Turnstile, HTTPS CORS/frontend origins, and an explicit trusted-proxy hop count are configured. This prevents a live deployment from silently running without audit archiving, email recovery/alerts, contact verification, or accurate client IP handling. Configure these values in the backend host's secret environment settings; do not commit credentials. For local development, these production-only checks are not applied.
+
+Admin sessions expire after 15 minutes without real user interaction and retain the existing 8-hour absolute lifetime. Apply migration 0070 before deploying the matching backend. The frontend refreshes the session only after user input; background notification polling does not extend the idle timer.
 
 The backend creates an Admin-only in-app alert after at least five failed login/MFA events or ten denied admin API requests (HTTP 401/403) from the same IP in a rolling 15-minute window. Email alerts use the Gmail SMTP settings above and go to active Admin accounts. If SMTP is missing or delivery fails, the email stays queued for retry; the in-app alert remains available. These thresholds are review signals, not proof of an attack. Audit History separates failed login/MFA, HTTP 401, HTTP 403, other 4xx, and 5xx counts.
 

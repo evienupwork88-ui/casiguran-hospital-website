@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays, ClipboardList, Stethoscope } from "lucide-react";
 import Link from "next/link";
 import { PublicShell } from "@/components/public/site-shell";
+import { OrganizationalChartImageViewer } from "@/components/public/organizational-chart-image-viewer";
 import { getPublicNutritionAndDietetics, type NutritionAndDieteticsContent } from "@/lib/api/nutrition-and-dietetics";
 
 export default function NutritionAndDieteticsPage() {
@@ -31,7 +32,7 @@ export default function NutritionAndDieteticsPage() {
 
   return (
     <PublicShell title={title} heroImages={content?.coverImages.map((image) => image.url)}>
-      <section className="mx-auto max-w-6xl px-5 py-8 sm:px-8 md:py-12">
+      <section className="w-full px-5 py-8 sm:px-8 md:py-12 lg:px-12">
         {isLoading ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-600">Loading Nutrition and Dietetics Department information...</div>
         ) : error ? (
@@ -128,11 +129,21 @@ export default function NutritionAndDieteticsPage() {
                   <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">{content.organizationalStructureDescription}</p>
                 ) : null}
                 {content.organizationalChartImageUrl ? (
-                  <a href={content.organizationalChartImageUrl} target="_blank" rel="noreferrer" className="mt-5 block overflow-hidden rounded-2xl border border-violet-200 bg-white p-3">
+                  <div className="mt-5 rounded-2xl border border-violet-200 bg-white p-3">
+                    <OrganizationalChartImageViewer
+                      src={content.organizationalChartImageUrl}
+                      alt="Nutrition and Dietetics Department organizational chart"
+                      title="Nutrition and Dietetics Department Organizational Chart"
+                    >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={content.organizationalChartImageUrl} alt="Nutrition and Dietetics Department organizational chart" className="mx-auto max-h-[720px] w-full object-contain" />
-                    <span className="mt-2 block text-xs text-slate-500">Select the chart to view it at full size.</span>
-                  </a>
+                      <img
+                        src={content.organizationalChartImageUrl}
+                        alt="Nutrition and Dietetics Department organizational chart"
+                        className="mx-auto max-h-[720px] w-full object-contain"
+                        draggable={false}
+                      />
+                    </OrganizationalChartImageViewer>
+                  </div>
                 ) : (
                   <p className="mt-4 text-sm text-slate-600">The Nutrition and Dietetics Department organizational chart will appear here once uploaded.</p>
                 )}

@@ -1,5 +1,7 @@
 "use client";
 
+import { CreditedImage } from "@/components/public/credited-image";
+
 import { useEffect, useState } from "react";
 import { CalendarDays, ClipboardList, Stethoscope } from "lucide-react";
 import Link from "next/link";
@@ -12,8 +14,8 @@ import {
 
 export default function EmergencyDepartmentPage() {
   const [content, setContent] = useState<EmergencyDepartmentContent | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [occupiedBeds, setOccupiedBeds] = useState<number | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -21,7 +23,9 @@ export default function EmergencyDepartmentPage() {
     async function loadPage() {
       try {
         const data = await getPublicEmergencyDepartment();
-        if (active) setContent(data);
+        if (active) {
+          setContent(data);
+        }
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : "Unable to load Emergency Department information.");
       } finally {
@@ -31,6 +35,7 @@ export default function EmergencyDepartmentPage() {
     void loadPage();
     return () => { active = false; };
   }, []);
+
   useEffect(() => {
     let active = true;
     let timer: number;
@@ -85,10 +90,9 @@ export default function EmergencyDepartmentPage() {
           lightClass: "bg-emerald-600 motion-safe:animate-pulse",
         };
 
-
   return (
     <PublicShell title={content?.title || "Emergency Department"} heroImages={content?.coverImages.map((image) => image.url)}>
-      <section className="mx-auto max-w-6xl px-5 py-8 sm:px-8 md:py-12">
+      <section className="w-full px-5 py-8 sm:px-8 md:py-12 lg:px-12">
         {isLoading ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-600">Loading Emergency Department information...</div>
         ) : error ? (
@@ -117,7 +121,7 @@ export default function EmergencyDepartmentPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-700">Emergency room - Live capacity</p>
+                      <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-700">Emergency room · Live capacity</p>
                       <span className="rounded-full bg-red-700 px-2.5 py-1 text-[0.65rem] font-extrabold uppercase tracking-wider text-white">Critical</span>
                     </div>
                     <h2 className="mt-1 text-xl font-extrabold tracking-tight text-red-950 sm:text-2xl">ER at capacity</h2>
@@ -128,7 +132,7 @@ export default function EmergencyDepartmentPage() {
                     <span className="text-sm font-semibold text-red-900">/ 3 beds</span>
                   </div>
                   <div className="flex w-full flex-wrap justify-between gap-2 border-t border-red-200/80 pt-3 text-xs text-red-800">
-                    <span>Count-only ER Sheet sync - Website refreshes every 30 seconds</span>
+                    <span>Count-only ER Sheet sync · Website refreshes every 30 seconds</span>
                     <span className="font-bold uppercase tracking-wider">Immediate attention required</span>
                   </div>
                 </div>
@@ -138,7 +142,7 @@ export default function EmergencyDepartmentPage() {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold uppercase tracking-wide">{occupancyStatus.label}</p>
                     <p className="mt-1 text-sm">{occupancyStatus.message}</p>
-                    <p className="mt-1 text-xs opacity-80">Count-only ER Sheet sync - website refreshes every 30 seconds</p>
+                    <p className="mt-1 text-xs opacity-80">Count-only ER Sheet sync · website refreshes every 30 seconds</p>
                   </div>
                   <span className="rounded-xl border border-current/15 bg-white/70 px-4 py-2 text-sm font-bold tabular-nums">{occupiedBeds} / 3 beds</span>
                 </div>
@@ -214,8 +218,7 @@ export default function EmergencyDepartmentPage() {
                 {content.organizationalStructureDescription ? <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">{content.organizationalStructureDescription}</p> : null}
                 {content.organizationalChartImageUrl ? (
                   <a href={content.organizationalChartImageUrl} target="_blank" rel="noreferrer" className="mt-5 block overflow-hidden rounded-2xl border border-violet-200 bg-white p-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={content.organizationalChartImageUrl} alt="Emergency Department organizational chart" className="mx-auto max-h-[720px] w-full object-contain" />
+                    <CreditedImage src={content.organizationalChartImageUrl} alt="Emergency Department organizational chart" className="mx-auto max-h-[720px] w-full object-contain" />
                     <span className="mt-2 block text-xs text-slate-500">Select the chart to view it at full size.</span>
                   </a>
                 ) : <p className="mt-4 text-sm text-slate-600">The Emergency Department organizational chart will appear here once uploaded.</p>}

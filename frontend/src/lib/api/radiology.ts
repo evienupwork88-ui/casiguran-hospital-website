@@ -1,3 +1,4 @@
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { getCsrfToken } from "./auth";
 
 export type RadiologyHighlight = {
@@ -67,6 +68,7 @@ export async function uploadRadiologyImages(files: File[]): Promise<RadiologyCon
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
+  appendImageAttributions(formData, files);
   const response = await fetch(`${API_BASE_URL}/api/admin/radiology/images`, {
     method: "POST",
     credentials: "include",
@@ -94,6 +96,7 @@ export async function uploadRadiologyOrganizationalChart(file: File): Promise<Ra
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   formData.set("chartImage", file);
+  appendImageAttributions(formData, [file]);
   const response = await fetch(`${API_BASE_URL}/api/admin/radiology/organizational-chart-image`, {
     method: "PUT",
     credentials: "include",

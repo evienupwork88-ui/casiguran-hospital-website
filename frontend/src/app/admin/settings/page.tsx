@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { useNotifications } from "@/components/providers/notification-provider";
-import { getAdminSettings, updateSettings, type AdministrativeOfficeHourDay, type SiteSettings } from "@/lib/api/settings";
+import { getAdminSettings, updateSettings, type AdministrativeOfficeHourDay } from "@/lib/api/settings";
 
 const weekdayOrder: AdministrativeOfficeHourDay["day"][] = [
   "monday",
@@ -45,7 +45,6 @@ const emptyForm = {
 };
 
 export default function AdminSettingsPage() {
-  const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -56,7 +55,6 @@ export default function AdminSettingsPage() {
     async function loadSettings() {
       try {
         const data = await getAdminSettings();
-        setSettings(data);
         setForm({
           address: data.address ?? "",
           phone: data.phone ?? "",
@@ -106,7 +104,6 @@ export default function AdminSettingsPage() {
 
     try {
       const saved = await updateSettings(form);
-      setSettings(saved);
       setForm({
         address: saved.address ?? "",
         phone: saved.phone ?? "",

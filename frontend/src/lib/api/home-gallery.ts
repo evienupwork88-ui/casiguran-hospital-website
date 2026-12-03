@@ -1,3 +1,4 @@
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { getCsrfToken } from "./auth";
 
 export type HomeGallery = { images: { url: string }[] };
@@ -26,6 +27,7 @@ export async function uploadHomeGalleryImages(files: File[]): Promise<HomeGaller
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
+  appendImageAttributions(formData, files);
   const response = await fetch(`${API_BASE_URL}/api/admin/home-gallery/images`, {
     method: "POST",
     credentials: "include",

@@ -16,6 +16,7 @@ import { PublicDesktopNavigation, PublicMobileNavigation } from "@/components/pu
 import { HomeEventsCalendar } from "@/components/public/home-events-calendar";
 import { LatestVideos } from "@/components/public/latest-videos";
 import { FacebookPostEmbed } from "@/components/public/facebook-post-embed";
+import { CreditedImage, ImageAttributionCaption } from "@/components/public/credited-image";
 import { getFacebookEmbedUrl } from "@/lib/facebook-embed";
 import { formatOfficeHours } from "@/lib/format-office-hours";
 
@@ -382,6 +383,10 @@ export default function Home() {
                   className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
                   loading="lazy"
                 />
+                <ImageAttributionCaption
+                  src={image.url}
+                  className="absolute bottom-12 left-3 right-3 z-10 rounded bg-slate-950/65 px-2 py-1 text-[10px] text-white sm:bottom-14 sm:left-4"
+                />
                 <span className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-slate-950/10 opacity-70 transition group-hover:opacity-100" />
                 <span className="absolute bottom-3 left-3 rounded-full border border-white/30 bg-slate-950/35 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm sm:bottom-4 sm:left-4">
                   {index === 0 ? "Featured photo" : `Photo ${index + 1}`}
@@ -429,6 +434,10 @@ export default function Home() {
                   alt={`Casiguran District Hospital photo ${activeGalleryImage + 1}`}
                   className="max-h-full max-w-[calc(100%-5rem)] object-contain"
                 />
+                <ImageAttributionCaption
+                  src={homeGallery.images[activeGalleryImage].url}
+                  className="absolute bottom-12 left-1/2 z-10 max-w-[80%] -translate-x-1/2 rounded border border-white/15 bg-slate-950/75 px-3 py-1 text-center text-xs text-white"
+                />
                 {homeGallery.images.length > 1 ? (
                   <button
                     type="button"
@@ -475,8 +484,7 @@ export default function Home() {
                       <FacebookPostEmbed postUrl={externalUrl} title={entry.title} />
                     ) : coverImageUrl ? (
                       <div className="bg-slate-100">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={coverImageUrl} alt={`${entry.title} cover`} className="block h-auto w-full" loading="lazy" />
+                        <CreditedImage src={coverImageUrl} alt={`${entry.title} cover`} className="block h-auto w-full" loading="lazy" />
                       </div>
                     ) : null}
                     <div className="p-6">
@@ -596,8 +604,7 @@ export default function Home() {
                             className="pointer-events-none absolute -left-4 -top-12 h-[calc(100%+3rem)] w-[calc(100%+2rem)] border-0 bg-white"
                           />
                         ) : previewUrl && previewKind === "image" ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={previewUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
+                          <CreditedImage src={previewUrl} alt="" loading="lazy" className="h-full w-full object-contain" figureClassName="m-0 h-full w-full" />
                         ) : (
                           <FileText aria-hidden="true" className="text-violet-400" size={36} strokeWidth={1.4} />
                         )}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PublicShell } from "@/components/public/site-shell";
 import { getPublicNewsBySlug, type NewsItem } from "@/lib/api/news";
+import { CreditedImage } from "@/components/public/credited-image";
 
 function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return "";
@@ -52,8 +53,7 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ slu
 
           {article.coverImageUrl ? (
             <div className="overflow-hidden rounded-[24px] border border-violet-200 bg-slate-100">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={article.coverImageUrl} alt={`${article.title} cover`} className="block h-auto w-full" />
+              <CreditedImage src={article.coverImageUrl} alt={`${article.title} cover`} className="block h-auto w-full" />
             </div>
           ) : null}
 

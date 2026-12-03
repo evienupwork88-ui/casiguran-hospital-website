@@ -1,5 +1,7 @@
 "use client";
 
+import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
@@ -285,6 +287,7 @@ export default function AdminPediatricsPage() {
                 <input type="file" accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml" disabled={isUploadingChart} onChange={(event) => { setSelectedChartImage(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} className={`${inputClassName} file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-violet-800`} />
                 <span className="mt-2 block text-xs font-normal text-slate-500">JPG, PNG, WebP, or SVG. SVG stays sharp when enlarged. Uploading replaces only the Pediatrics chart.</span>
               </label>
+            <ImageAttributionFields files={selectedChartImage ? [selectedChartImage] : []} />
               {selectedChartImage ? (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-violet-50 px-3 py-2 text-sm">
                   <span className="text-violet-900">{selectedChartImage.name}</span>
@@ -298,6 +301,7 @@ export default function AdminPediatricsPage() {
               <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple disabled={isUploading || content.coverImages.length >= 10} onChange={(event) => setSelectedImages(Array.from(event.target.files ?? []))} className={`${inputClassName} file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-violet-800`} />
               <span className="mt-2 block text-xs font-normal text-slate-500">Each image follows the configured image upload size limit.</span>
             </label>
+            <ImageAttributionFields files={selectedImages} />
             {selectedImages.length ? (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-violet-50 px-3 py-2 text-sm">
                 <span className="text-violet-900">{selectedImages.length} photo(s) selected</span>

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { getImageAttribution } from "./image-attribution.service";
 import { env } from "../config/env";
 import { supabase } from "../config/supabase";
 import { AppError } from "../utils/AppError";
@@ -406,6 +407,7 @@ export async function uploadDocument(input: UploadDocumentInput, uploadedById: s
   const { error: uploadError } = await supabase.storage.from(env.storageBucketName).upload(storagePath, fileBuffer, {
     contentType: validation.mimeType,
     cacheControl: "3600",
+    ...(validation.mimeType.startsWith("image/") ? { metadata: { sourceCredit: getImageAttribution(input.file) } } : {}),
     upsert: false,
   });
 

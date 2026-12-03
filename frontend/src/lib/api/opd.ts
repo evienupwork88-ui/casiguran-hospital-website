@@ -1,3 +1,4 @@
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { getCsrfToken } from "./auth";
 
 export type OpdHighlight = {
@@ -70,6 +71,7 @@ export async function uploadOpdImages(files: File[]): Promise<OpdContent> {
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
+  appendImageAttributions(formData, files);
 
   const response = await fetch(`${API_BASE_URL}/api/admin/opd/images`, {
     method: "POST",
@@ -100,6 +102,7 @@ export async function uploadOpdOrganizationalChart(file: File): Promise<OpdConte
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   formData.set("chartImage", file);
+  appendImageAttributions(formData, [file]);
   const response = await fetch(`${API_BASE_URL}/api/admin/opd/organizational-chart-image`, {
     method: "PUT",
     credentials: "include",

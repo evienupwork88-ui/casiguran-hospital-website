@@ -1,3 +1,4 @@
+import { getImageAttribution } from "./image-attribution.service";
 import crypto from "node:crypto";
 import { env } from "../config/env";
 import { supabase } from "../config/supabase";
@@ -112,6 +113,8 @@ export async function addDentalCoverImages(files: UploadedDentalImage[], updated
     const { error } = await supabase.storage.from(env.storageBucketName).upload(storagePath, file.buffer, {
       contentType: validated[index].mime,
       cacheControl: "3600",
+
+      metadata: { sourceCredit: getImageAttribution(file) },
       upsert: false,
     });
     if (error) {
@@ -171,6 +174,8 @@ export async function replaceDentalOrganizationalChart(
   const { error: uploadError } = await supabase.storage.from(env.storageBucketName).upload(storagePath, validated.buffer ?? file.buffer, {
     contentType: validated.mime,
     cacheControl: "3600",
+
+    metadata: { sourceCredit: getImageAttribution(file) },
     upsert: false,
   });
   if (uploadError) throw new Error(`Failed to upload Dental organizational chart: ${uploadError.message}`);

@@ -1,3 +1,4 @@
+import { getImageAttribution } from "./image-attribution.service";
 import crypto from "node:crypto";
 import { env } from "../config/env";
 import { supabase } from "../config/supabase";
@@ -87,6 +88,8 @@ async function uploadImage(file: TrainingImage): Promise<string> {
   const { error } = await supabase.storage.from(env.storageBucketName).upload(imagePath, file.buffer, {
     contentType: mimeType,
     cacheControl: "3600",
+
+    metadata: { sourceCredit: getImageAttribution(file) },
     upsert: false,
   });
   if (error) throw new Error(`Failed to upload training image: ${error.message}`);

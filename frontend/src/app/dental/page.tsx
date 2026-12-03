@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays, ClipboardList, Stethoscope } from "lucide-react";
 import Link from "next/link";
 import { PublicShell } from "@/components/public/site-shell";
+import { OrganizationalChartImageViewer } from "@/components/public/organizational-chart-image-viewer";
 import { getPublicDental, type DentalContent } from "@/lib/api/dental";
 
 export default function DentalPage() {
@@ -31,7 +32,7 @@ export default function DentalPage() {
 
   return (
     <PublicShell title={title} heroImages={content?.coverImages.map((image) => image.url)}>
-      <section className="mx-auto max-w-6xl px-5 py-8 sm:px-8 md:py-12">
+      <section className="w-full px-5 py-8 sm:px-8 md:py-12 lg:px-12">
         {isLoading ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-600">Loading Dental information...</div>
         ) : error ? (
@@ -50,6 +51,12 @@ export default function DentalPage() {
               <Link href="#clinic-schedule" className="inline-flex items-center gap-2 rounded-xl border border-violet-200 bg-white px-5 py-3 text-sm font-semibold text-violet-800 transition hover:bg-violet-50">
                 <CalendarDays size={16} aria-hidden="true" />
                 Service schedule
+              </Link>
+              <Link
+                href="/rate-fees?category=dental#rate-fees-content"
+                className="rounded-xl border border-amber-300 bg-amber-50 px-5 py-3 text-sm font-semibold text-violet-900 transition hover:bg-amber-100"
+              >
+                Inquire About Dental Service Fees
               </Link>
             </div>
 
@@ -128,11 +135,21 @@ export default function DentalPage() {
                   <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">{content.organizationalStructureDescription}</p>
                 ) : null}
                 {content.organizationalChartImageUrl ? (
-                  <a href={content.organizationalChartImageUrl} target="_blank" rel="noreferrer" className="mt-5 block overflow-hidden rounded-2xl border border-violet-200 bg-white p-3">
+                  <div className="mt-5 rounded-2xl border border-violet-200 bg-white p-3">
+                    <OrganizationalChartImageViewer
+                      src={content.organizationalChartImageUrl}
+                      alt="Dental organizational chart"
+                      title="Dental Organizational Chart"
+                    >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={content.organizationalChartImageUrl} alt="Dental organizational chart" className="mx-auto max-h-[720px] w-full object-contain" />
-                    <span className="mt-2 block text-xs text-slate-500">Select the chart to view it at full size.</span>
-                  </a>
+                      <img
+                        src={content.organizationalChartImageUrl}
+                        alt="Dental organizational chart"
+                        className="mx-auto max-h-[720px] w-full object-contain"
+                        draggable={false}
+                      />
+                    </OrganizationalChartImageViewer>
+                  </div>
                 ) : (
                   <p className="mt-4 text-sm text-slate-600">The Dental organizational chart will appear here once uploaded.</p>
                 )}

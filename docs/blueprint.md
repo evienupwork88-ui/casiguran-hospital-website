@@ -137,7 +137,7 @@ Kept intentionally minimal: **11 operational tables**, plus `audit_logs` for adm
 
 ### `sessions`
 - **Purpose:** server-side session store so logins are revocable, not just stateless tokens.
-- **Key fields:** `id` (random token, stored hashed), `admin_user_id`, `user_agent`, `ip_address`, `created_at`, `expires_at`, `revoked_at`.
+- **Key fields:** `id` (random token, stored hashed), `admin_user_id`, `user_agent`, `ip_address`, `created_at`, `last_activity_at`, `expires_at`, `revoked_at`.
 - **Relationships:** belongs to `admin_users`.
 - **Required:** `admin_user_id`, `expires_at`.
 - **Publicly visible / admin-only:** entirely internal; not exposed via any CRUD UI (a future "log out all devices" feature could read it).
@@ -244,11 +244,12 @@ Migration 0065 deletes legacy database-backed Contact Messages from the active d
 | Method | Endpoint | Purpose | Auth | Role |
 |---|---|---|---|---|
 | GET | `/api/admin/notifications` | Return role-appropriate change-request and security notifications | required | editor, admin |
+| POST | `/api/admin/notifications/read` | Mark current role-appropriate notifications as read | required + CSRF | editor, admin |
 
 ### Emergency Department Bed Occupancy
 | Method | Endpoint | Purpose | Auth | Role |
 |---|---|---|---|---|
-| GET | `/api/public/emergency-department/occupancy` | Return the current de-identified occupancy count, or `null` when the Sheet sync is stale | none | - |
+| GET | `/api/public/emergency-department/occupancy` | Return the current de-identified occupancy count, or `null` when the Sheet sync is stale | none | — |
 | POST | `/api/integrations/emergency-department/occupancy` | Receive only the current active-patient count from the bound Google Apps Script | bearer secret | integration |
 
 The bound Google Apps Script reads only the `ER ARRIVAL DATE`, `ER ARRIVAL TIME`,
@@ -258,7 +259,7 @@ count to the backend; patient names and other sheet fields are never sent to or
 stored by the website. An edit trigger syncs relevant changes and a one-minute
 trigger reconciles the count. The public page refreshes every 30 seconds and
 shows occupancy as unavailable after three minutes without a successful sync.
-The CMS no longer has a manual occupancy control. Green is 0-1 occupied beds,
+The CMS no longer has a manual occupancy control. Green is 0–1 occupied beds,
 yellow is 2, and red with a motion-safe pulse is 3 or more.
 
 ### FAQs
@@ -367,7 +368,7 @@ Reasoning: the public site is already fully readable without an account, so ther
 4. Express sets **one cookie**: the session token, `HttpOnly`, `Secure` (production), `SameSite=Lax`.
 5. The response body returns only non-sensitive user info (name, role) for the UI — never the raw token, and never the password hash.
 
-**Session maintenance:** every protected request, `requireAuth` reads the cookie, hashes it, looks it up in `sessions`, confirms it's not expired/revoked, confirms the linked `admin_users.is_active`, and attaches `req.user = { id, role }`.
+**Session maintenance:** every protected request, `requireAuth` reads the cookie, hashes it, looks it up in `sessions`, confirms it is not absolutely expired, idle-expired, or revoked, confirms the linked `admin_users.is_active`, and attaches `req.user = { id, role }`. Verified Admin UI sessions expire after 15 minutes without user interaction and retain an 8-hour absolute lifetime. A CSRF-protected heartbeat refreshes activity only for real user input, not background polling.
 
 **Enforcing protected routes:** each admin route declares its own requirements explicitly — `requireAuth` first (401 if missing/invalid), then `requireRole('admin')` or `requireRole('editor','admin')` (403 if wrong role) — rather than a hidden global rule, so it's obvious from reading `routes/admin/*.ts` exactly what a route needs.
 
@@ -441,6 +442,7 @@ No real values — names and purpose only.
 | `SESSION_COOKIE_DOMAIN` | Optional shared parent domain when frontend and API use different subdomains |
 | `SESSION_SECRET` | Used to hash/sign session and CSRF tokens |
 | `SESSION_TTL_HOURS` | Session lifetime |
+| `SESSION_IDLE_TIMEOUT_MINUTES` | Admin inactivity timeout (default 15 minutes; capped by absolute session lifetime) |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowlist |
 | `TIMEZONE` | Display timezone for server-clock clients (default `Asia/Manila`) |
 | `TRUST_PROXY_HOPS` | Trusted reverse-proxy count; set to the exact Hostinger proxy hop count in production |

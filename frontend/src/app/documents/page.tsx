@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PublicShell } from "@/components/public/site-shell";
+import { CreditedImage } from "@/components/public/credited-image";
 import { getPublicCitizensCharterSlideshow } from "@/lib/api/citizens-charter-slideshow";
 import { getPublicDocuments, type DocumentItem } from "@/lib/api/documents";
 
@@ -45,8 +46,7 @@ function Preview({ doc }: { doc: DocumentItem }) {
   if (kind === "image") {
     return (
       <div className="flex h-full items-center justify-center overflow-auto p-4">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={viewUrl} alt={doc.title} className="max-h-full max-w-full object-contain" />
+        <CreditedImage src={viewUrl} alt={doc.title} className="max-h-full max-w-full object-contain" />
       </div>
     );
   }

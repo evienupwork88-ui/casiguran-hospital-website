@@ -1,3 +1,4 @@
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { getCsrfToken } from "./auth";
 
 export type PathologyAndLaboratoriesHighlight = {
@@ -67,6 +68,7 @@ export async function uploadPathologyAndLaboratoriesImages(files: File[]): Promi
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
+  appendImageAttributions(formData, files);
   const response = await fetch(`${API_BASE_URL}/api/admin/pathology-laboratories/images`, {
     method: "POST",
     credentials: "include",
@@ -94,6 +96,7 @@ export async function uploadPathologyAndLaboratoriesOrganizationalChart(file: Fi
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   formData.set("chartImage", file);
+  appendImageAttributions(formData, [file]);
   const response = await fetch(`${API_BASE_URL}/api/admin/pathology-laboratories/organizational-chart-image`, {
     method: "PUT",
     credentials: "include",

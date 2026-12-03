@@ -1,5 +1,7 @@
 "use client";
 
+import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
+
 import { useEffect, useState } from "react";
 import {
   addCitizensCharterSlideshowImages,
@@ -87,6 +89,7 @@ export function CitizensCharterSlideshowManager() {
               className="mt-2 block w-full rounded-xl border border-slate-300 bg-slate-50 p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-violet-800"
             />
           </label>
+            <ImageAttributionFields files={files} />
           {files.length > 0 && slideshow ? (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-violet-50 px-3 py-2 text-sm">
               <span className="text-violet-900">{files.length} photo(s) selected</span>

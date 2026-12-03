@@ -1,3 +1,4 @@
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { getCsrfToken } from "./auth";
 
 export type GeneralMedicineHighlight = {
@@ -61,6 +62,7 @@ export async function uploadGeneralMedicineImages(files: File[]): Promise<Genera
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
+  appendImageAttributions(formData, files);
   const response = await fetch(`${API_BASE_URL}/api/admin/general-medicine/images`, {
     method: "POST",
     credentials: "include",
@@ -88,6 +90,7 @@ export async function uploadGeneralMedicineOrganizationalChart(file: File): Prom
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   formData.set("chartImage", file);
+  appendImageAttributions(formData, [file]);
   const response = await fetch(`${API_BASE_URL}/api/admin/general-medicine/organizational-chart-image`, {
     method: "PUT",
     credentials: "include",

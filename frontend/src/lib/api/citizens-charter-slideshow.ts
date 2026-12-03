@@ -1,3 +1,4 @@
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { getCsrfToken } from "./auth";
 
 export type CitizensCharterSlideshow = { coverImages: { url: string }[] };
@@ -31,6 +32,7 @@ export async function addCitizensCharterSlideshowImages(files: File[]): Promise<
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
+  appendImageAttributions(formData, files);
   const response = await fetch(`${API_BASE_URL}/api/admin/documents/citizens-charter/slideshow/images`, {
     method: "POST",
     credentials: "include",

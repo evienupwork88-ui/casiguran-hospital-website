@@ -358,8 +358,9 @@ async function sendPendingSecurityAlertEmails(): Promise<void> {
   }
 }
 
-export async function getAdminSecurityAlertSummary(): Promise<{
+export async function getAdminSecurityAlertSummary(readThrough: string | null = null): Promise<{
   count: number;
+  unreadCount: number;
   items: AdminSecurityAlert[];
   auditArchiveEnabled: boolean;
   pendingArchiveCount: number;
@@ -367,13 +368,19 @@ export async function getAdminSecurityAlertSummary(): Promise<{
   pendingEmailCount: number;
 }> {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const [alertsResult, archiveResult, pendingEmailResult] = await Promise.all([
+  let unreadAlertsQuery = supabase
+    .from("security_alerts")
+    .select("id", { count: "exact", head: true })
+    .gte("created_at", since);
+  if (readThrough) unreadAlertsQuery = unreadAlertsQuery.gt("created_at", readThrough);
+  const [alertsResult, unreadAlertCount, archiveResult, pendingEmailResult] = await Promise.all([
     supabase
       .from("security_alerts")
       .select("id, category, severity, title, summary, source_ip, event_count, created_at", { count: "exact" })
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(5),
+    unreadAlertsQuery,
     supabase
       .from("audit_archive_outbox")
       .select("audit_log_id", { count: "exact", head: true })
@@ -389,8 +396,11 @@ export async function getAdminSecurityAlertSummary(): Promise<{
   if (archiveResult.count === null) throw new Error("Failed to load audit archive queue count.");
   if (pendingEmailResult.error) throw new Error(`Failed to load pending security alert email count: ${pendingEmailResult.error.message}`);
   if (pendingEmailResult.count === null) throw new Error("Failed to load pending security alert email count.");
+  if (unreadAlertCount.error) throw new Error(`Failed to load unread security alert count: ${unreadAlertCount.error.message}`);
+  if (unreadAlertCount.count === null) throw new Error("Failed to load unread security alert count.");
   return {
     count: alertsResult.count,
+    unreadCount: unreadAlertCount.count,
     items: ((alertsResult.data ?? []) as Omit<SecurityAlertRow, "email_attempts">[]).map((alert) => ({
       id: alert.id,
       category: alert.category,

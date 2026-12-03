@@ -1,5 +1,7 @@
 "use client";
 
+import { CreditedImage } from "@/components/public/credited-image";
+
 import { useEffect, useState } from "react";
 import { CalendarDays, ClipboardList, Stethoscope } from "lucide-react";
 import Link from "next/link";
@@ -31,7 +33,7 @@ export default function PharmacyPage() {
 
   return (
     <PublicShell title={title} heroImages={content?.coverImages.map((image) => image.url)}>
-      <section className="mx-auto max-w-6xl px-5 py-8 sm:px-8 md:py-12">
+      <section className="w-full px-5 py-8 sm:px-8 md:py-12 lg:px-12">
         {isLoading ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-600">Loading Pharmacy Department information...</div>
         ) : error ? (
@@ -50,6 +52,12 @@ export default function PharmacyPage() {
               <Link href="#clinic-schedule" className="inline-flex items-center gap-2 rounded-xl border border-violet-200 bg-white px-5 py-3 text-sm font-semibold text-violet-800 transition hover:bg-violet-50">
                 <CalendarDays size={16} aria-hidden="true" />
                 Service schedule
+              </Link>
+              <Link
+                href="/rate-fees?category=pharmacy#rate-fees-content"
+                className="rounded-xl border border-amber-300 bg-amber-50 px-5 py-3 text-sm font-semibold text-violet-900 transition hover:bg-amber-100"
+              >
+                Inquire About Pharmacy Fees
               </Link>
             </div>
 
@@ -129,8 +137,7 @@ export default function PharmacyPage() {
                 ) : null}
                 {content.organizationalChartImageUrl ? (
                   <a href={content.organizationalChartImageUrl} target="_blank" rel="noreferrer" className="mt-5 block overflow-hidden rounded-2xl border border-violet-200 bg-white p-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={content.organizationalChartImageUrl} alt="Pharmacy Department organizational chart" className="mx-auto max-h-[720px] w-full object-contain" />
+                    <CreditedImage src={content.organizationalChartImageUrl} alt="Pharmacy Department organizational chart" className="mx-auto max-h-[720px] w-full object-contain" />
                     <span className="mt-2 block text-xs text-slate-500">Select the chart to view it at full size.</span>
                   </a>
                 ) : (

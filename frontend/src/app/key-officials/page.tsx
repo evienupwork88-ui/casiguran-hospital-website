@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/public/site-shell";
+import { CreditedImage } from "@/components/public/credited-image";
 import {
   getPublicKeyOfficials,
   getPublicKeyOfficialsSlideshow,
@@ -61,8 +62,7 @@ export default function KeyOfficialsPage() {
               <article key={official.slug} className="overflow-hidden rounded-[28px] border border-violet-200 bg-white shadow-[0_18px_40px_rgba(76,29,149,0.05)]">
                 <div className="flex h-72 items-center justify-center bg-slate-50 p-5">
                   {official.photoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={official.photoUrl} alt={official.name || official.position} className="h-full w-full rounded-xl object-contain" />
+                    <CreditedImage src={official.photoUrl} alt={official.name || official.position} className="h-full w-full rounded-xl object-contain" figureClassName="m-0 h-full w-full" />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-500">
                       Official photo pending

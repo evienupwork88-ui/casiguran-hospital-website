@@ -1,5 +1,7 @@
 "use client";
 
+import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
+
 import Image from "next/image";
 import Link from "next/link";
 import { CreditCard, FileCheck2 } from "lucide-react";
@@ -203,6 +205,7 @@ export default function AdminBillingClaimsPage() {
             <h2 className="text-lg font-semibold text-slate-900">{billingClaimsLabels[activeSection]} slideshow</h2>
             <p className="mt-1 text-sm text-slate-600">Upload up to 10 JPG, PNG, or WebP images.</p>
             <label className={`${labelClassName} mt-4`}>Add photos<input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple disabled={isUploading || content.coverImages.length >= 10} onChange={(event) => setSelectedImages(Array.from(event.target.files ?? []))} className={`${inputClassName} file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-violet-800`} /></label>
+            <ImageAttributionFields files={selectedImages} />
             {selectedImages.length ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-violet-50 px-3 py-2 text-sm"><span className="text-violet-900">{selectedImages.length} photo(s) selected</span><button type="button" onClick={() => void handleUploadImages()} disabled={isUploading || selectedImages.length + content.coverImages.length > 10} className="rounded-lg bg-violet-700 px-3 py-2 font-semibold text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-violet-400">{isUploading ? "Uploading..." : "Upload photos"}</button></div> : null}
             {content.coverImages.length ? <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{content.coverImages.map((image, index) => <div key={`${image.url}-${index}`} className="overflow-hidden rounded-xl border border-slate-200"><Image src={image.url} alt={`${billingClaimsLabels[activeSection]} slideshow image ${index + 1}`} width={500} height={300} unoptimized className="h-28 w-full object-cover" /><button type="button" onClick={() => void handleRemoveImage(index)} disabled={removingImage === index} className="w-full px-2 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">{removingImage === index ? "Removing..." : "Remove photo"}</button></div>)}</div> : <p className="mt-4 rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500">No slideshow photos uploaded yet.</p>}
           </section>
@@ -211,6 +214,7 @@ export default function AdminBillingClaimsPage() {
             <p className="mt-1 text-sm text-slate-600">Upload JPG, PNG, WebP, or SVG for this section.</p>
             {content.organizationalChartImageUrl ? <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2"><Image src={content.organizationalChartImageUrl} alt={`${billingClaimsLabels[activeSection]} organizational chart`} width={1200} height={900} unoptimized className="mx-auto max-h-72 w-full object-contain" /></div> : <p className="mt-4 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">No chart uploaded yet.</p>}
             <label className={`${labelClassName} mt-4`}>{content.organizationalChartImageUrl ? "Replace chart image" : "Upload chart image"}<input type="file" accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml" disabled={isUploadingChart} onChange={(event) => { setSelectedChartImage(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} className={`${inputClassName} file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-violet-800`} /></label>
+            <ImageAttributionFields files={selectedChartImage ? [selectedChartImage] : []} />
             {selectedChartImage ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-violet-50 px-3 py-2 text-sm"><span className="text-violet-900">{selectedChartImage.name}</span><button type="button" onClick={() => void handleUploadChart()} disabled={isUploadingChart} className="rounded-lg bg-violet-700 px-3 py-2 font-semibold text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-violet-400">{isUploadingChart ? "Uploading..." : "Upload chart"}</button></div> : null}
           </section>
         </section>

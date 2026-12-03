@@ -1,3 +1,4 @@
+import { getImageAttribution } from "./image-attribution.service";
 import crypto from "node:crypto";
 import { env } from "../config/env";
 import { supabase } from "../config/supabase";
@@ -130,6 +131,8 @@ export async function addHimdCoverImages(files: UploadedHimdImage[], updatedById
     const { error } = await supabase.storage.from(env.storageBucketName).upload(storagePath, file.buffer, {
       contentType: validated[index].mime,
       cacheControl: "3600",
+
+      metadata: { sourceCredit: getImageAttribution(file) },
       upsert: false,
     });
     if (error) {
@@ -184,6 +187,8 @@ export async function replaceHimdOrganizationalChart(section: HimdSection, file:
   const { error: uploadError } = await supabase.storage.from(env.storageBucketName).upload(storagePath, validated.buffer ?? file.buffer, {
     contentType: validated.mime,
     cacheControl: "3600",
+
+    metadata: { sourceCredit: getImageAttribution(file) },
     upsert: false,
   });
   if (uploadError) throw new Error(`Failed to upload HIMD ${section} organizational chart: ${uploadError.message}`);

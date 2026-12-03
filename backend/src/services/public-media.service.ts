@@ -2,8 +2,9 @@ import crypto from "node:crypto";
 import { env } from "../config/env";
 import { supabase } from "../config/supabase";
 import { AppError } from "../utils/AppError";
+import { PUBLIC_MEDIA_BUCKET_NAME } from "../config/media";
+import { getImageAttribution } from "./image-attribution.service";
 
-const BUCKET_NAME = "cdh-public-media";
 const IMAGE_TYPES = {
   jpg: {
     mimeType: "image/jpeg",
@@ -39,14 +40,15 @@ function validateImage(file: UploadedImage) {
 export async function uploadPublicContentImage(file: UploadedImage): Promise<string> {
   const { extension, mimeType } = validateImage(file);
   const imagePath = `news-updates/${crypto.randomUUID()}.${extension}`;
-  const { error } = await supabase.storage.from(BUCKET_NAME).upload(imagePath, file.buffer, {
+  const { error } = await supabase.storage.from(PUBLIC_MEDIA_BUCKET_NAME).upload(imagePath, file.buffer, {
     contentType: mimeType,
     cacheControl: "31536000",
     upsert: false,
+    metadata: { sourceCredit: getImageAttribution(file) },
   });
   if (error) throw new Error(`Failed to upload cover image: ${error.message}`);
 
-  const { data } = supabase.storage.from(BUCKET_NAME).getPublicUrl(imagePath);
+  const { data } = supabase.storage.from(PUBLIC_MEDIA_BUCKET_NAME).getPublicUrl(imagePath);
   return data.publicUrl;
 }
 
@@ -60,9 +62,9 @@ function getManagedImagePath(imageUrl: string): string | null {
     return null;
   }
 
-  const prefix = `/storage/v1/object/public/${BUCKET_NAME}/news-updates/`;
+  const prefix = `/storage/v1/object/public/${PUBLIC_MEDIA_BUCKET_NAME}/news-updates/`;
   if (url.origin !== supabaseUrl.origin || !url.pathname.startsWith(prefix)) return null;
-  const path = url.pathname.slice(`/storage/v1/object/public/${BUCKET_NAME}/`.length);
+  const path = url.pathname.slice(`/storage/v1/object/public/${PUBLIC_MEDIA_BUCKET_NAME}/`.length);
   if (!/^news-updates\/[0-9a-f-]+\.(jpg|png|webp)$/i.test(path)) return null;
   return path;
 }
@@ -72,6 +74,6 @@ export async function removePublicContentImage(imageUrl: string | null | undefin
   const imagePath = getManagedImagePath(imageUrl);
   if (!imagePath) return;
 
-  const { error } = await supabase.storage.from(BUCKET_NAME).remove([imagePath]);
+  const { error } = await supabase.storage.from(PUBLIC_MEDIA_BUCKET_NAME).remove([imagePath]);
   if (error) throw new Error(`Failed to remove replaced cover image: ${error.message}`);
 }

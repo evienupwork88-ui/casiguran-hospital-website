@@ -26,6 +26,23 @@ function envNumber(name: string, fallback: number): number {
 
 const nodeEnv = envString("NODE_ENV", "development");
 const isProduction = nodeEnv === "production";
+const trustProxyHopsRaw = process.env.TRUST_PROXY_HOPS;
+const trustProxyHops = envNumber("TRUST_PROXY_HOPS", 0);
+const sessionTtlHours = envNumber("SESSION_TTL_HOURS", 8);
+const sessionIdleTimeoutRaw = process.env.SESSION_IDLE_TIMEOUT_MINUTES;
+const sessionIdleTimeoutMinutes = sessionIdleTimeoutRaw?.trim()
+  ? Number(sessionIdleTimeoutRaw)
+  : 15;
+if (!Number.isInteger(sessionTtlHours) || sessionTtlHours < 1) {
+  throw new Error("SESSION_TTL_HOURS must be a positive whole number.");
+}
+if (
+  !Number.isInteger(sessionIdleTimeoutMinutes)
+  || sessionIdleTimeoutMinutes < 1
+  || sessionIdleTimeoutMinutes > sessionTtlHours * 60
+) {
+  throw new Error("SESSION_IDLE_TIMEOUT_MINUTES must be a positive whole number no greater than the absolute session lifetime.");
+}
 const r2AccountId = envString("R2_ACCOUNT_ID", "");
 const r2AccessKeyId = envString("R2_ACCESS_KEY_ID", "");
 const r2SecretAccessKey = envString("R2_SECRET_ACCESS_KEY", "");
@@ -38,20 +55,73 @@ const corsAllowedOrigins = envString("CORS_ALLOWED_ORIGINS", "http://localhost:3
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
+const frontendUrl = envString("FRONTEND_URL", corsAllowedOrigins[0] ?? "http://localhost:3000");
 const erOccupancySyncSecret = envString("ER_OCCUPANCY_SYNC_SECRET", "");
 if (erOccupancySyncSecret && erOccupancySyncSecret.length < 32) {
   throw new Error("ER_OCCUPANCY_SYNC_SECRET must contain at least 32 characters.");
+}
+
+if (isProduction) {
+  const requiredProductionSettings = [
+    "CORS_ALLOWED_ORIGINS",
+    "FRONTEND_URL",
+    "GMAIL_SMTP_USER",
+    "GMAIL_SMTP_APP_PASSWORD",
+    "PASSWORD_RESET_EMAIL_FROM",
+    "CONTACT_GMAIL_SMTP_USER",
+    "CONTACT_GMAIL_SMTP_APP_PASSWORD",
+    "CONTACT_INQUIRY_EMAIL_TO",
+    "TURNSTILE_SECRET_KEY",
+    "R2_ACCOUNT_ID",
+    "R2_ACCESS_KEY_ID",
+    "R2_SECRET_ACCESS_KEY",
+    "R2_BUCKET_NAME",
+  ];
+  const missingSettings = requiredProductionSettings.filter((name) => !process.env[name]?.trim());
+  if (missingSettings.length) {
+    throw new Error(`Missing required production environment variables: ${missingSettings.join(", ")}.`);
+  }
+
+  if (!trustProxyHopsRaw || !/^[1-9]\d*$/.test(trustProxyHopsRaw.trim()) || trustProxyHops < 1) {
+    throw new Error("Production requires TRUST_PROXY_HOPS to be set to the exact positive number of trusted proxy hops.");
+  }
+
+  for (const origin of corsAllowedOrigins) {
+    let parsedOrigin: URL;
+    try {
+      parsedOrigin = new URL(origin);
+    } catch {
+      throw new Error("CORS_ALLOWED_ORIGINS must contain valid HTTPS origins in production.");
+    }
+    if (parsedOrigin.protocol !== "https:" || parsedOrigin.origin !== origin) {
+      throw new Error("CORS_ALLOWED_ORIGINS must contain valid HTTPS origins in production.");
+    }
+  }
+
+  let parsedFrontendUrl: URL;
+  try {
+    parsedFrontendUrl = new URL(frontendUrl);
+  } catch {
+    throw new Error("FRONTEND_URL must be a valid HTTPS origin included in CORS_ALLOWED_ORIGINS in production.");
+  }
+  if (
+    parsedFrontendUrl.protocol !== "https:"
+    || parsedFrontendUrl.origin !== frontendUrl
+    || !corsAllowedOrigins.includes(frontendUrl)
+  ) {
+    throw new Error("FRONTEND_URL must be a valid HTTPS origin included in CORS_ALLOWED_ORIGINS in production.");
+  }
 }
 
 export const env = {
   nodeEnv,
   isProduction,
   port: envNumber("PORT", 4000),
-  trustProxyHops: envNumber("TRUST_PROXY_HOPS", 0),
+  trustProxyHops,
   timezone: envString("TIMEZONE", "Asia/Manila"),
 
   corsAllowedOrigins,
-  frontendUrl: envString("FRONTEND_URL", corsAllowedOrigins[0] ?? "http://localhost:3000"),
+  frontendUrl,
 
   supabaseUrl: requireEnv("SUPABASE_URL"),
   supabaseServiceRoleKey: requireEnv("SUPABASE_SERVICE_ROLE_KEY"),
@@ -66,7 +136,8 @@ export const env = {
   sessionCookieName: envString("SESSION_COOKIE_NAME", "cdh_session"),
   sessionCookieDomain: envString("SESSION_COOKIE_DOMAIN", ""),
   sessionSecret: requireEnv("SESSION_SECRET"),
-  sessionTtlHours: envNumber("SESSION_TTL_HOURS", 8),
+  sessionTtlHours,
+  sessionIdleTimeoutMinutes,
   preAuthSessionTtlMinutes: 10,
 
   csrfCookieName: "cdh_csrf",

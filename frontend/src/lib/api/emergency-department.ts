@@ -1,3 +1,4 @@
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { getCsrfToken } from "./auth";
 
 export type EmergencyDepartmentHighlight = {
@@ -66,6 +67,7 @@ export async function uploadEmergencyDepartmentImages(files: File[]): Promise<Em
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
+  appendImageAttributions(formData, files);
   const response = await fetch(`${API_BASE_URL}/api/admin/emergency-department/images`, {
     method: "POST",
     credentials: "include",
@@ -93,6 +95,7 @@ export async function uploadEmergencyDepartmentChart(file: File): Promise<Emerge
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   formData.set("chartImage", file);
+  appendImageAttributions(formData, [file]);
   const response = await fetch(`${API_BASE_URL}/api/admin/emergency-department/organizational-chart-image`, {
     method: "PUT",
     credentials: "include",

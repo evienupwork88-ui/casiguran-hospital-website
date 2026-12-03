@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { finishMfaSetup, forgotPassword, login, logout, me, resetPassword, startMfaSetup, verifyMfa } from "../controllers/auth.controller";
-import { requireSession } from "../middleware/requireAuth";
+import { finishMfaSetup, forgotPassword, login, logout, me, refreshSessionActivity, resetPassword, startMfaSetup, verifyMfa } from "../controllers/auth.controller";
+import { requireAuth, requireSession } from "../middleware/requireAuth";
 import { requireCsrf } from "../middleware/requireCsrf";
 import { validateBody } from "../middleware/validate";
 import { completePasswordResetSchema, loginSchema, mfaCodeSchema, requestPasswordResetSchema } from "../validation/auth.schema";
@@ -22,6 +22,7 @@ router.post("/logout", requireSession, requireCsrf, asyncHandler(logout));
 
 // A password-verified session may only inspect its MFA state or finish enrollment.
 router.get("/me", requireSession, asyncHandler(me));
+router.post("/activity", requireAuth, requireCsrf, asyncHandler(refreshSessionActivity));
 router.post("/mfa/setup", requireSession, requireCsrf, asyncHandler(startMfaSetup));
 router.post("/mfa/setup/complete", requireSession, requireCsrf, validateBody(mfaCodeSchema), asyncHandler(finishMfaSetup));
 router.post("/mfa/verify", requireSession, requireCsrf, validateBody(mfaCodeSchema), asyncHandler(verifyMfa));

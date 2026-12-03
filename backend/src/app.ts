@@ -36,6 +36,7 @@ import publicHimdRoutes from "./routes/public/himd.routes";
 import publicBillingClaimsRoutes from "./routes/public/billing-claims.routes";
 import publicEmergencyDepartmentRoutes from "./routes/public/emergency-department.routes";
 import publicHomeGalleryRoutes from "./routes/public/home-gallery.routes";
+import publicImageAttributionRoutes from "./routes/public/image-attribution.routes";
 import adminNewsRoutes from "./routes/admin/news.routes";
 import adminAnnouncementsRoutes from "./routes/admin/announcements.routes";
 import adminEventsRoutes from "./routes/admin/events.routes";
@@ -129,8 +130,9 @@ export function createApp() {
   app.use("/api/public/billing-claims", publicBillingClaimsRoutes);
   app.use("/api/public/emergency-department", publicEmergencyDepartmentRoutes);
   app.use("/api/public/home-gallery", publicHomeGalleryRoutes);
-  app.use("/api/admin/news", adminNewsRoutes);
+  app.use("/api/public/image-attribution", publicImageAttributionRoutes);
   app.use("/api/integrations/emergency-department/occupancy", emergencyDepartmentOccupancyIntegrationRoutes);
+  app.use("/api/admin/news", adminNewsRoutes);
   app.use("/api/admin/announcements", adminAnnouncementsRoutes);
   app.use("/api/admin/events", adminEventsRoutes);
   app.use("/api/admin/pages", adminPagesRoutes);

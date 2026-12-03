@@ -1,3 +1,4 @@
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { getCsrfToken } from "./auth";
 
 export const billingClaimsSections = ["billing", "claims"] as const;
@@ -60,6 +61,7 @@ export async function uploadBillingClaimsImages(section: BillingClaimsSection, f
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
+  appendImageAttributions(formData, files);
   const response = await fetch(`${API_BASE_URL}/api/admin/billing-claims/${section}/images`, {
     method: "POST",
     credentials: "include",
@@ -87,6 +89,7 @@ export async function uploadBillingClaimsChart(section: BillingClaimsSection, fi
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   formData.set("chartImage", file);
+  appendImageAttributions(formData, [file]);
   const response = await fetch(`${API_BASE_URL}/api/admin/billing-claims/${section}/organizational-chart-image`, {
     method: "PUT",
     credentials: "include",

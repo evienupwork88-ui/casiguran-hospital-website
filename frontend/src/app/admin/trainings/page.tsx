@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
 import { useNotifications } from "@/components/providers/notification-provider";
 import { createTraining, deleteTraining, getAdminTrainings, updateTraining, type TrainingItem } from "@/lib/api/trainings";
 import { CmsBulkDeleteButton } from "@/components/admin/cms-bulk-tools";
+import { appendImageAttributions } from "@/lib/image-attribution";
 
 const emptyForm = {
   title: "",
@@ -60,6 +62,7 @@ export default function AdminTrainingsPage() {
     payload.append("status", form.status);
     payload.append("removeImage", String(removeImage));
     if (image) payload.append("image", image);
+    if (image) appendImageAttributions(payload, [image]);
 
     try {
       if (editingId) {
@@ -147,6 +150,7 @@ export default function AdminTrainingsPage() {
               Image <span className="font-normal text-slate-500">(optional; JPG, PNG, or WebP, max 5MB)</span>
               <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={(event) => { setImage(event.target.files?.[0] ?? null); setRemoveImage(false); }} className="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:font-semibold file:text-violet-800" />
             </label>
+            <ImageAttributionFields files={image ? [image] : []} />
             {editingId && items.find((item) => item.id === editingId)?.imageUrl && !removeImage ? (
               <div className="mt-3 flex items-center gap-3">
                 <div className="flex h-24 w-36 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">

@@ -1,3 +1,4 @@
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { getCsrfToken } from "./auth";
 
 export const himdSections = ["admitting", "opd", "him-service"] as const;
@@ -73,6 +74,7 @@ export async function uploadHimdImages(files: File[]): Promise<HimdSlideshow> {
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
+  appendImageAttributions(formData, files);
   const response = await fetch(`${API_BASE_URL}/api/admin/himd/images`, {
     method: "POST",
     credentials: "include",
@@ -100,6 +102,7 @@ export async function uploadHimdOrganizationalChart(section: HimdSection, file: 
   if (csrfToken) headers["x-csrf-token"] = csrfToken;
   const formData = new FormData();
   formData.set("chartImage", file);
+  appendImageAttributions(formData, [file]);
   const response = await fetch(`${API_BASE_URL}/api/admin/himd/${section}/organizational-chart-image`, {
     method: "PUT",
     credentials: "include",

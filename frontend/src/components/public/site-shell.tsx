@@ -8,6 +8,7 @@ import { getPublicPage, type PageItem } from "@/lib/api/pages";
 import { getPublicSettings, type SiteSettings } from "@/lib/api/settings";
 import { formatOfficeHours } from "@/lib/format-office-hours";
 import { PublicDesktopNavigation, PublicMobileNavigation } from "@/components/public/public-navigation";
+import { ImageAttributionCaption } from "@/components/public/credited-image";
 import { useServerClock } from "@/lib/hooks/use-server-clock";
 
 type PublicShellProps = {
@@ -23,8 +24,6 @@ const footerQuickLinks = [
   { href: "/", label: "Home" },
   { href: "/vision-mission", label: "Vision & Mission" },
   { href: "/patient-rights", label: "Patient Rights" },
-  { href: "/opd", label: "Out-Patient Department" },
-  { href: "/emergency-department", label: "Emergency Department" },
   { href: "/trainings", label: "Trainings" },
   { href: "/contact", label: "Contact" },
 ];
@@ -186,6 +185,10 @@ export function PublicShell({ title, subtitle, children, headerOverImage = false
               <img key={heroImages[activeHeroImageIndex]} src={heroImages[activeHeroImageIndex]} alt="" aria-hidden="true" className="opd-slide-image h-full w-full object-cover" />
               <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/50 to-slate-950/35" />
             </div>
+            <ImageAttributionCaption
+              src={heroImages[activeHeroImageIndex]}
+              className="absolute bottom-4 left-5 z-10 max-w-[75%] rounded bg-slate-950/65 px-3 py-1 text-xs text-white"
+            />
             {heroImageCount > 1 ? (
               <>
                 <button type="button" aria-label="Show previous header image" onClick={() => setActiveHeroImageIndex((index) => (index - 1 + heroImageCount) % heroImageCount)} className="absolute left-4 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/55 text-xl text-white transition hover:bg-slate-950/75 sm:left-6">

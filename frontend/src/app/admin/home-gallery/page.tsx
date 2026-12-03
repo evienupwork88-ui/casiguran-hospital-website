@@ -1,5 +1,7 @@
 "use client";
 
+import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
+
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
@@ -125,6 +127,7 @@ export default function AdminHomeGalleryPage() {
             className="mt-2 block w-full rounded-xl border border-slate-300 bg-slate-50 p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-violet-800"
           />
         </label>
+            <ImageAttributionFields files={selectedImages} />
 
         {selectedImages.length > 0 && gallery ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-violet-50 px-3 py-2 text-sm">

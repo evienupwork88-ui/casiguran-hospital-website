@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
 import { CitizensCharterSlideshowManager } from "@/components/admin/citizens-charter-slideshow-manager";
 import { deleteDocument, getAdminDocuments, type DocumentItem, updateDocument, uploadDocument } from "@/lib/api/documents";
 import { useNotifications } from "@/components/providers/notification-provider";
+import { appendImageAttributions } from "@/lib/image-attribution";
 import { CmsBulkDeleteButton, CmsSpreadsheetImport } from "@/components/admin/cms-bulk-tools";
 
 const emptyForm = {
@@ -291,6 +293,7 @@ export default function AdminDocumentsPage() {
       formData.append("category", form.category);
       formData.append("status", form.status);
       formData.append("file", selectedFile);
+      if (selectedFile.type.startsWith("image/")) appendImageAttributions(formData, [selectedFile]);
       await uploadWithProgress(formData, "create");
       showSuccess(form.status === "published" ? "Document published." : "Document saved as a draft.", "Saved");
       setForm(emptyForm);
@@ -329,6 +332,7 @@ export default function AdminDocumentsPage() {
       formData.append("category", payload.category);
       formData.append("status", payload.status);
       formData.append("file", editSelectedFile);
+      if (editSelectedFile.type.startsWith("image/")) appendImageAttributions(formData, [editSelectedFile]);
       const replacement = await uploadWithProgress(formData, target);
 
       try {
@@ -415,6 +419,7 @@ export default function AdminDocumentsPage() {
           formData.append("category", form.category);
           formData.append("status", "draft");
           formData.append("file", selectedFile);
+          if (selectedFile.type.startsWith("image/")) appendImageAttributions(formData, [selectedFile]);
           await uploadWithProgress(formData, "navigation");
           window.localStorage.removeItem(localDraftKey);
         } else {
@@ -587,6 +592,7 @@ export default function AdminDocumentsPage() {
                 : "Images: maximum 5MB. Documents: maximum 15MB. SVG files are available for Org chart and set that category automatically."}
             </span>
           </label>
+          <ImageAttributionFields files={selectedFile?.type.startsWith("image/") ? [selectedFile] : []} />
 
           {uploadProgress?.target === "create" ? <UploadProgress percentage={uploadProgress.percentage} /> : null}
 
@@ -763,6 +769,7 @@ export default function AdminDocumentsPage() {
                   }}
                   className="mt-2 block w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-full file:border-0 file:bg-violet-700 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
                 />
+                <ImageAttributionFields files={editSelectedFile?.type.startsWith("image/") ? [editSelectedFile] : []} />
                 {editSelectedFile ? <p className="mt-2 text-sm text-violet-700">Replacement selected: {editSelectedFile.name}</p> : null}
                 {uploadProgress?.target === "edit" ? <div className="mt-3"><UploadProgress percentage={uploadProgress.percentage} /></div> : null}
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { CreditedImage } from "@/components/public/credited-image";
+
 import { useEffect, useState } from "react";
 import { CalendarDays, ClipboardList, Stethoscope } from "lucide-react";
 import Link from "next/link";
@@ -129,8 +131,7 @@ export default function NursingServicePage() {
                 ) : null}
                 {content.organizationalChartImageUrl ? (
                   <a href={content.organizationalChartImageUrl} target="_blank" rel="noreferrer" className="mt-5 block overflow-hidden rounded-2xl border border-violet-200 bg-white p-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={content.organizationalChartImageUrl} alt="Nursing Service organizational chart" className="mx-auto max-h-[720px] w-full object-contain" />
+                    <CreditedImage src={content.organizationalChartImageUrl} alt="Nursing Service organizational chart" className="mx-auto max-h-[720px] w-full object-contain" />
                     <span className="mt-2 block text-xs text-slate-500">Select the chart to view it at full size.</span>
                   </a>
                 ) : (

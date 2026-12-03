@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, MapPin } from "lucide-react";
 import type { EventItem } from "@/lib/api/events";
 import { getPhilippinePublicHolidays, type PhilippinePublicHoliday } from "@/lib/api/holidays";
+import { CreditedImage } from "@/components/public/credited-image";
 
 const timeZone = "Asia/Manila";
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -115,21 +116,31 @@ export function HomeEventsCalendar({
     };
   }, [calendarYearKey, holidayRetry]);
 
-  const calendarItems = useMemo<CalendarItem[]>(() => [
-    ...events,
-    ...publicHolidays.map((holiday) => ({
-      id: `ph-holiday-${holiday.date}-${holiday.name}`,
-      title: holiday.name,
-      description: "Philippine public holiday listed in Google Calendar.",
-      location: null,
-      startAt: `${holiday.date}T00:00:00+08:00`,
-      endAt: null,
-      excerpt: null,
-      externalUrl: null,
-      coverImageUrl: null,
-      isHoliday: true,
-    })),
-  ], [events, publicHolidays]);
+  const calendarItems = useMemo<CalendarItem[]>(() => {
+    const seenHolidays = new Set<string>();
+    const uniqueHolidays = publicHolidays.filter((holiday) => {
+      const key = JSON.stringify([holiday.date, holiday.name]);
+      if (seenHolidays.has(key)) return false;
+      seenHolidays.add(key);
+      return true;
+    });
+
+    return [
+      ...events,
+      ...uniqueHolidays.map((holiday) => ({
+        id: `ph-holiday-${holiday.date}-${holiday.name}`,
+        title: holiday.name,
+        description: "Philippine public holiday listed in Google Calendar.",
+        location: null,
+        startAt: `${holiday.date}T00:00:00+08:00`,
+        endAt: null,
+        excerpt: null,
+        externalUrl: null,
+        coverImageUrl: null,
+        isHoliday: true,
+      })),
+    ];
+  }, [events, publicHolidays]);
 
   const eventsByDate = useMemo(() => {
     const byDate = new Map<string, CalendarItem[]>();
@@ -282,8 +293,7 @@ export function HomeEventsCalendar({
                 <li key={event.id} className="rounded-xl border border-violet-100 bg-white p-4 shadow-sm">
                   {event.coverImageUrl ? (
                     <div className="mb-3 overflow-hidden rounded-lg bg-slate-100">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <CreditedImage
                         src={event.coverImageUrl}
                         alt={`${event.title} cover`}
                         className="block h-auto max-h-80 w-full object-contain"

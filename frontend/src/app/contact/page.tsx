@@ -196,14 +196,14 @@ export default function ContactPage() {
       title="Contact Us"
       subtitle="Get in touch with Casiguran District Hospital. We are here to assist you."
     >
-      <section className="relative overflow-hidden bg-[linear-gradient(135deg,#fbfbff_0%,#f5f7fc_58%,#f1edff_100%)] px-5 py-8 sm:px-8 md:py-10">
+      <section className="relative overflow-hidden bg-[linear-gradient(135deg,#fbfbff_0%,#f5f7fc_58%,#f1edff_100%)] px-5 py-8 sm:px-8 md:py-10 lg:px-12">
         <div className="pointer-events-none absolute -right-20 top-0 h-48 w-72 rounded-full bg-violet-100/60 blur-3xl" />
         {isLoading ? (
-          <div role="status" aria-busy="true" className="mx-auto max-w-6xl rounded-2xl border border-violet-200 bg-white p-8 text-slate-600 shadow-sm">
+          <div role="status" aria-busy="true" className="w-full rounded-2xl border border-violet-200 bg-white p-8 text-slate-600 shadow-sm">
             Loading contact details...
           </div>
         ) : (
-          <div className="relative mx-auto max-w-6xl space-y-4">
+          <div className="relative w-full space-y-4">
             <div className="grid gap-4 md:grid-cols-[1.08fr_0.92fr]">
               <div className="overflow-hidden rounded-xl border border-violet-200 bg-white shadow-[0_16px_35px_rgba(76,29,149,0.06)]">
                 <div className="border-b border-violet-100 bg-violet-50/80 px-5 py-3">

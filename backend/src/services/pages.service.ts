@@ -1,3 +1,4 @@
+import { getImageAttribution } from "./image-attribution.service";
 import crypto from "node:crypto";
 import { env } from "../config/env";
 import { supabase } from "../config/supabase";
@@ -141,6 +142,8 @@ async function addHospitalHistoryCoverImages(files: UploadedHistoryImage[], repl
     const { error } = await supabase.storage.from(env.storageBucketName).upload(path, file.buffer, {
       contentType: validated[index].mime,
       cacheControl: "3600",
+
+      metadata: { sourceCredit: getImageAttribution(file) },
       upsert: false,
     });
     if (error) {

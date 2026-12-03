@@ -207,11 +207,23 @@ export async function markRejectedChangeRequestRead(id: string, requesterId: str
   if (error) throw new Error(`Failed to mark rejected change request as read: ${error.message}`);
 }
 
-export async function getAdminChangeRequestCount(): Promise<number> {
-  const { count, error } = await supabase
+export async function markAllRejectedChangeRequestsRead(requesterId: string): Promise<void> {
+  const { error } = await supabase
+    .from("admin_change_requests")
+    .update({ requester_read_at: new Date().toISOString() })
+    .eq("requester_id", requesterId)
+    .eq("status", "rejected")
+    .is("requester_read_at", null);
+  if (error) throw new Error(`Failed to mark rejected change requests as read: ${error.message}`);
+}
+
+export async function getAdminChangeRequestCount(createdAfter?: string): Promise<number> {
+  let query = supabase
     .from("admin_change_requests")
     .select("id", { count: "exact", head: true })
     .in("status", ["pending", "approved"]);
+  if (createdAfter) query = query.gt("created_at", createdAfter);
+  const { count, error } = await query;
   if (error) throw new Error(`Failed to count approval requests: ${error.message}`);
   if (count === null) throw new Error("Failed to count approval requests.");
   return count;

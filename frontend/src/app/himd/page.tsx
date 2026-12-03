@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays, ClipboardList, ClipboardPlus, Files, Stethoscope } from "lucide-react";
 import Link from "next/link";
 import { PublicShell } from "@/components/public/site-shell";
+import { OrganizationalChartImageViewer } from "@/components/public/organizational-chart-image-viewer";
 import { getPublicHimdContent, getPublicHimdSlideshow, himdSectionLabels, himdSections, type HimdContent, type HimdSection, type HimdSlideshow } from "@/lib/api/himd";
 
 const sectionDetails: Record<HimdSection, { description: string; Icon: typeof ClipboardPlus }> = {
@@ -43,7 +44,7 @@ export default function HimdPage() {
 
   return (
     <PublicShell title="Health Information Management Department" heroImages={slideshow?.coverImages.map((image) => image.url)} singleLineHeroTitle>
-      <section className="mx-auto max-w-6xl px-5 py-8 sm:px-8 md:py-12">
+      <section className="w-full px-5 py-8 sm:px-8 md:py-12 lg:px-12">
         <div className="mb-8 rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-indigo-50 p-4 shadow-[0_18px_50px_rgba(47,32,104,0.07)] sm:p-5">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-2 px-1">
             <div>
@@ -107,6 +108,14 @@ export default function HimdPage() {
                 <CalendarDays size={16} aria-hidden="true" />
                 Service schedule
               </Link>
+              {activeSection === "him-service" ? (
+                <Link
+                  href="/rate-fees?category=himd#rate-fees-content"
+                  className="rounded-xl border border-amber-300 bg-amber-50 px-5 py-3 text-sm font-semibold text-violet-900 transition hover:bg-amber-100"
+                >
+                  Inquire About HIMS Fees
+                </Link>
+              ) : null}
             </div>
             {content.generalInformation || content.highlights.length ? (
               <section id="himd-general-information" className="scroll-mt-28">
@@ -148,11 +157,21 @@ export default function HimdPage() {
                 <h3 className="mt-4 text-2xl font-semibold tracking-[-0.04em] text-slate-900">{himdSectionLabels[activeSection]} Organizational Chart</h3>
                 {content.organizationalStructureDescription ? <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">{content.organizationalStructureDescription}</p> : null}
                 {content.organizationalChartImageUrl ? (
-                  <a href={content.organizationalChartImageUrl} target="_blank" rel="noreferrer" className="mt-5 block overflow-hidden rounded-2xl border border-violet-200 bg-white p-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={content.organizationalChartImageUrl} alt={`${himdSectionLabels[activeSection]} organizational chart`} className="mx-auto max-h-[720px] w-full object-contain" />
-                    <span className="mt-2 block text-xs text-slate-500">Select the chart to view it at full size.</span>
-                  </a>
+                  <div className="mt-5 rounded-2xl border border-violet-200 bg-white p-3">
+                    <OrganizationalChartImageViewer
+                      src={content.organizationalChartImageUrl}
+                      alt={`${himdSectionLabels[activeSection]} organizational chart`}
+                      title={`${himdSectionLabels[activeSection]} Organizational Chart`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={content.organizationalChartImageUrl}
+                        alt={`${himdSectionLabels[activeSection]} organizational chart`}
+                        className="mx-auto max-h-[720px] w-full object-contain"
+                        draggable={false}
+                      />
+                    </OrganizationalChartImageViewer>
+                  </div>
                 ) : <p className="mt-4 text-sm text-slate-600">The {himdSectionLabels[activeSection]} organizational chart will appear here once uploaded.</p>}
               </div>
             </section>

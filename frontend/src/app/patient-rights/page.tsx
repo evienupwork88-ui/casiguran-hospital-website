@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/public/site-shell";
+import { CreditedImage } from "@/components/public/credited-image";
 import { getPublicCitizensCharterSlideshow } from "@/lib/api/citizens-charter-slideshow";
 import { getPublicDocuments, type DocumentItem } from "@/lib/api/documents";
 
@@ -22,8 +23,7 @@ function PatientRightsDocument({ document }: { document: DocumentItem }) {
           <iframe title={document.title} src={fileUrl} className="h-full w-full border-0" />
         ) : isImage ? (
           <div className="flex h-full items-center justify-center overflow-auto p-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={fileUrl} alt={document.title} className="max-h-full max-w-full object-contain" />
+            <CreditedImage src={fileUrl} alt={document.title} className="max-h-full max-w-full object-contain" />
           </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-center">
@@ -69,8 +69,7 @@ function PatientRightsDocument({ document }: { document: DocumentItem }) {
                 <iframe title={document.title} src={fileUrl} className="h-full w-full border-0" />
               ) : isImage ? (
                 <div className="flex h-full items-center justify-center overflow-auto p-4">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={fileUrl} alt={document.title} className="max-h-full max-w-full object-contain" />
+                  <CreditedImage src={fileUrl} alt={document.title} className="max-h-full max-w-full object-contain" />
                 </div>
               ) : (
                 <p className="flex h-full items-center justify-center p-10 text-center text-slate-600">

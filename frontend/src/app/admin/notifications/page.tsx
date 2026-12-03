@@ -12,12 +12,17 @@ import {
   rejectChangeRequest,
   type AdminChangeRequest,
 } from "@/lib/api/admin-change-requests";
-import { getAdminNotifications, type AdminNotificationSummary } from "@/lib/api/admin-notifications";
+import { getAdminNotifications, markAdminNotificationsRead, type AdminNotificationSummary } from "@/lib/api/admin-notifications";
 import { getMe, type AuthUser } from "@/lib/api/auth";
 
 function formatDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString("en-PH", { timeZone: "Asia/Manila" });
+}
+
+function isAfterReadThrough(createdAt: string, readThrough: string | null) {
+  if (!readThrough) return true;
+  return new Date(createdAt).getTime() > new Date(readThrough).getTime();
 }
 
 export default function AdminNotificationsPage() {
@@ -26,6 +31,7 @@ export default function AdminNotificationsPage() {
   const [requests, setRequests] = useState<AdminChangeRequest[]>([]);
   const [rejectedRequests, setRejectedRequests] = useState<AdminChangeRequest[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -118,12 +124,34 @@ export default function AdminNotificationsPage() {
     }
   }
 
+  async function markAllAsRead() {
+    setIsMarkingAllRead(true);
+    setError("");
+    try {
+      await markAdminNotificationsRead();
+      await reload();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Unable to mark notifications as read.");
+    } finally {
+      setIsMarkingAllRead(false);
+    }
+  }
+
+  const unreadCount = (summary?.unreadPendingRequestCount ?? 0)
+    + (summary?.unreadSecurityAlertCount ?? 0)
+    + (summary?.rejectedChangeRequestUnreadCount ?? 0);
+
   return (
     <AdminShell title="Notifications" user={user ?? undefined}>
       <div className="space-y-6">
         <div>
           <h2 className="text-xl font-semibold text-slate-900">Notification center</h2>
-          <p className="mt-1 text-sm text-slate-600">Review approvals and security alerts relevant to your role.</p>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-600">Review approvals and security alerts relevant to your role.</p>
+            <button type="button" disabled={isMarkingAllRead || unreadCount === 0} onClick={() => void markAllAsRead()} className="rounded-lg border border-violet-200 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50">
+              {isMarkingAllRead ? "Marking as read..." : "Mark all as read"}
+            </button>
+          </div>
         </div>
         {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div> : null}
         {isLoading ? <div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-slate-600">Loading notifications...</div> : null}
@@ -140,7 +168,7 @@ export default function AdminNotificationsPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <h4 className="font-semibold text-slate-900">{item.resource} · {item.action}</h4>
-                      <p className="mt-1 text-sm text-slate-600">Requested by {item.requesterName} · {formatDate(item.createdAt)}</p>
+                      <p className="mt-1 text-sm text-slate-600">{isAfterReadThrough(item.createdAt, summary?.notificationReadThrough ?? null) ? "Unread" : "Read"} · Requested by {item.requesterName} · {formatDate(item.createdAt)}</p>
                     </div>
                     <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold capitalize text-amber-900">{item.status}</span>
                   </div>
@@ -162,6 +190,7 @@ export default function AdminNotificationsPage() {
                 <article key={alert.id} className="rounded-2xl border border-red-200 bg-white p-5">
                   <h4 className="font-semibold text-slate-900">{alert.title}</h4>
                   <p className="mt-1 text-sm leading-6 text-slate-700">{alert.summary}</p>
+                  <p className="mt-2 text-xs font-semibold text-slate-500">{isAfterReadThrough(alert.createdAt, summary.notificationReadThrough) ? "Unread" : "Read"}</p>
                   <p className="mt-2 text-xs text-slate-500">IP {alert.sourceIp} · {alert.eventCount} events · {formatDate(alert.createdAt)}</p>
                   <Link href="/admin/audit-logs" className="mt-3 inline-block text-sm font-semibold text-violet-800 hover:underline">Review audit history</Link>
                 </article>

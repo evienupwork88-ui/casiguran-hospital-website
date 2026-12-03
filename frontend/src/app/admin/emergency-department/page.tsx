@@ -1,5 +1,7 @@
 "use client";
 
+import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
@@ -181,7 +183,8 @@ export default function AdminEmergencyDepartmentPage() {
       ) : error && !content ? (
         <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{error}</div>
       ) : content ? (
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-6">
           <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
             <h2 className="text-lg font-semibold text-slate-900">Page information</h2>
             <label className={`${labelClassName} mt-5`}>Page title
@@ -226,7 +229,8 @@ export default function AdminEmergencyDepartmentPage() {
 
           {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
           <div className="flex justify-end"><button type="submit" disabled={isSaving} className="rounded-xl bg-violet-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-violet-400">{isSaving ? "Saving..." : "Save Emergency Department content"}</button></div>
-        </form>
+          </form>
+        </div>
       ) : null}
 
       {isPhotoModalOpen && content ? (
@@ -246,6 +250,7 @@ export default function AdminEmergencyDepartmentPage() {
                 <input type="file" accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml" disabled={isUploadingChart} onChange={(event) => { setSelectedChartImage(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} className={`${inputClassName} file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-violet-800`} />
                 <span className="mt-2 block text-xs font-normal text-slate-500">JPG, PNG, WebP, or SVG. SVG stays sharp when enlarged. Uploading replaces only this department chart.</span>
               </label>
+            <ImageAttributionFields files={selectedChartImage ? [selectedChartImage] : []} />
               {selectedChartImage ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-violet-50 px-3 py-2 text-sm"><span className="text-violet-900">{selectedChartImage.name}</span><button type="button" onClick={() => void handleChartUpload()} disabled={isUploadingChart || isUploading} className="rounded-lg bg-violet-700 px-3 py-2 font-semibold text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-violet-400">{isUploadingChart ? "Uploading..." : "Upload chart"}</button></div> : null}
             </section>
             <p className="text-sm leading-6 text-slate-600">Upload up to 10 JPG, PNG, or WebP photos for the public slideshow.</p>
@@ -253,6 +258,7 @@ export default function AdminEmergencyDepartmentPage() {
               <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple disabled={isUploading || content.coverImages.length >= 10} onChange={(event) => setSelectedImages(Array.from(event.target.files ?? []))} className={`${inputClassName} file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-violet-800`} />
               <span className="mt-2 block text-xs font-normal text-slate-500">Each image follows the configured image upload size limit.</span>
             </label>
+            <ImageAttributionFields files={selectedImages} />
             {selectedImages.length ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-violet-50 px-3 py-2 text-sm"><span className="text-violet-900">{selectedImages.length} photo(s) selected</span><button type="button" onClick={() => void handleUpload()} disabled={isUploading || selectedImages.length + content.coverImages.length > 10} className="rounded-lg bg-violet-700 px-3 py-2 font-semibold text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-violet-400">{isUploading ? "Uploading..." : "Upload photos"}</button></div> : null}
             {selectedImages.length + content.coverImages.length > 10 ? <p role="alert" className="mt-2 text-sm text-red-700">Remove existing photos or select fewer files. Maximum is 10.</p> : null}
             {content.coverImages.length ? <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">{content.coverImages.map((image, index) => <div key={`${image.url}-${index}`} className="relative overflow-hidden rounded-xl border border-slate-200">

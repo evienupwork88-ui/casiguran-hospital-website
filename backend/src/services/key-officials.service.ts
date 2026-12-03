@@ -1,3 +1,4 @@
+import { getImageAttribution } from "./image-attribution.service";
 import crypto from "node:crypto";
 import { env } from "../config/env";
 import { supabase } from "../config/supabase";
@@ -159,7 +160,8 @@ export async function addKeyOfficialsSlideshowImages(
     const { error } = await supabase.storage.from(env.storageBucketName).upload(path, file.buffer, {
       contentType: validated[index].mimeType,
       cacheControl: "3600",
-      upsert: false,
+      metadata: { sourceCredit: getImageAttribution(file) },
+       upsert: false,
     });
     if (error) {
       if (uploadedPaths.length) {
@@ -230,7 +232,8 @@ export async function updateKeyOfficial(
       .upload(replacementPath, input.photo.buffer, {
         contentType: mimeType,
         cacheControl: "3600",
-        upsert: false,
+        metadata: { sourceCredit: getImageAttribution(input.photo) },
+         upsert: false,
       });
     if (error) throw new Error(`Failed to upload Key Officials photo: ${error.message}`);
     photoPath = replacementPath;

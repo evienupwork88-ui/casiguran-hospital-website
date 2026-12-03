@@ -1,5 +1,7 @@
 "use client";
 
+import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
@@ -209,6 +211,7 @@ function SharedContentFields({
         />
         <span className="mt-1 block text-xs font-normal text-slate-500">JPG, PNG, or WebP up to 5 MB. Images keep their original proportions and fit the card width.</span>
       </label>
+            <ImageAttributionFields files={coverImageFile ? [coverImageFile] : []} />
       {(selectedImagePreview || form.coverImageUrl) ? (
         <div className="md:col-span-2">
           <div className="flex items-start justify-between gap-3">

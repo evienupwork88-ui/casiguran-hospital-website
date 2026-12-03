@@ -1,5 +1,7 @@
 "use client";
 
+import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
@@ -178,6 +180,7 @@ export default function AdminHospitalHistoryPage() {
                 className="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:font-semibold file:text-violet-800 disabled:opacity-60"
               />
             </label>
+            <ImageAttributionFields files={coverImages} />
             <p className="mt-2 text-xs leading-5 text-slate-500">JPG, PNG, or WebP; maximum 5MB each. {remainingSlots} photo slot{remainingSlots === 1 ? "" : "s"} remaining.</p>
             {coverPreviews.length ? (
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
