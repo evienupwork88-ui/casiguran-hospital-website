@@ -68,6 +68,8 @@ import adminEmergencyDepartmentRoutes from "./routes/admin/emergency-department.
 import adminHomeGalleryRoutes from "./routes/admin/home-gallery.routes";
 import adminCmsBulkRoutes from "./routes/admin/cms-bulk.routes";
 import emergencyDepartmentOccupancyIntegrationRoutes from "./routes/integrations/emergency-department.routes";
+import publicMedicalActivitiesRoutes from "./routes/public/medical-activities.routes";
+import adminMedicalActivitiesRoutes from "./routes/admin/medical-activities.routes";
 
 export function createApp() {
   const app = express();
@@ -129,6 +131,7 @@ export function createApp() {
   app.use("/api/public/himd", publicHimdRoutes);
   app.use("/api/public/billing-claims", publicBillingClaimsRoutes);
   app.use("/api/public/emergency-department", publicEmergencyDepartmentRoutes);
+  app.use("/api/public/medical-activities", publicMedicalActivitiesRoutes);
   app.use("/api/public/home-gallery", publicHomeGalleryRoutes);
   app.use("/api/public/image-attribution", publicImageAttributionRoutes);
   app.use("/api/integrations/emergency-department/occupancy", emergencyDepartmentOccupancyIntegrationRoutes);
@@ -160,6 +163,7 @@ export function createApp() {
   app.use("/api/admin/himd", adminHimdRoutes);
   app.use("/api/admin/billing-claims", adminBillingClaimsRoutes);
   app.use("/api/admin/emergency-department", adminEmergencyDepartmentRoutes);
+  app.use("/api/admin/medical-activities", adminMedicalActivitiesRoutes);
   app.use("/api/admin/home-gallery", adminHomeGalleryRoutes);
   app.use("/api/admin/cms-bulk", adminCmsBulkRoutes);
 

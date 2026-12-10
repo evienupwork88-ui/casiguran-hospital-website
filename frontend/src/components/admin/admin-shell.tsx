@@ -10,6 +10,7 @@ import {
   BookOpen,
   ChevronDown,
   Clock3,
+  ClipboardList,
   FileText,
   HeartPulse,
   Images,
@@ -60,6 +61,7 @@ const navigation = [
       { href: "/admin/home-gallery", label: "Homepage Gallery", icon: Images },
       { href: "/admin/trainings", label: "Trainings", icon: FileText },
       { href: "/admin/faqs", label: "FAQs", icon: BookOpen },
+      { href: "/admin/medical-activities", label: "Medical Activities", icon: ClipboardList },
       {
         label: "Patient Care",
         icon: HeartPulse,

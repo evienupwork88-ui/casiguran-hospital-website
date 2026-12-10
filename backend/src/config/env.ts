@@ -60,6 +60,14 @@ const erOccupancySyncSecret = envString("ER_OCCUPANCY_SYNC_SECRET", "");
 if (erOccupancySyncSecret && erOccupancySyncSecret.length < 32) {
   throw new Error("ER_OCCUPANCY_SYNC_SECRET must contain at least 32 characters.");
 }
+const medicalDataEncryptionKey = envString("MEDICAL_DATA_ENCRYPTION_KEY", "");
+if (
+  medicalDataEncryptionKey
+  && (!/^[A-Za-z0-9+/]{43}=$/.test(medicalDataEncryptionKey)
+    || Buffer.from(medicalDataEncryptionKey, "base64").length !== 32)
+) {
+  throw new Error("MEDICAL_DATA_ENCRYPTION_KEY must be a base64-encoded 32-byte key.");
+}
 
 if (isProduction) {
   const requiredProductionSettings = [
@@ -123,6 +131,7 @@ export const env = {
   supabaseServiceRoleKey: requireEnv("SUPABASE_SERVICE_ROLE_KEY"),
   googleCalendarApiKey: envString("GOOGLE_CALENDAR_API_KEY", ""),
   erOccupancySyncSecret,
+  medicalDataEncryptionKey,
   storageBucketName: envString("STORAGE_BUCKET_NAME", "cdh-documents"),
   approvalStagingBucketName: envString("APPROVAL_STAGING_BUCKET_NAME", "cdh-approval-staging"),
   maxUploadImageBytes: envNumber("MAX_UPLOAD_IMAGE_MB", 5) * 1024 * 1024,

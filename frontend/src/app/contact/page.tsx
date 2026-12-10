@@ -6,7 +6,7 @@ import Script from "next/script";
 import { PublicShell } from "@/components/public/site-shell";
 import { submitContactMessage } from "@/lib/api/contact-messages";
 import { getPublicSettings, type SiteSettings } from "@/lib/api/settings";
-import { FaqCmsAccordion } from "@/components/public/faq-cms-accordion";
+import { FaqContactAssistant } from "@/components/public/faq-contact-assistant";
 import { containsProfanity } from "@/lib/profanity-filter";
 
 const dayLabels = {
@@ -74,9 +74,11 @@ export default function ContactPage() {
   const [submitError, setSubmitError] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [isInquiryFormOpen, setIsInquiryFormOpen] = useState(false);
   const [privacyNoticeAccepted, setPrivacyNoticeAccepted] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileError, setTurnstileError] = useState("");
+  const inquiryFormRef = useRef<HTMLFormElement>(null);
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetIdRef = useRef<string | null>(null);
 
@@ -119,6 +121,10 @@ export default function ContactPage() {
 
     loadSettings();
   }, []);
+
+  useEffect(() => {
+    if (isInquiryFormOpen) inquiryFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [isInquiryFormOpen]);
 
   const officeHours = settings?.administrativeOfficeHours ?? [];
   const emergencyLabel = settings?.emergencyServices24Hours ? "Open 24 hours, 7 days a week" : "Emergency services schedule not configured";
@@ -256,7 +262,13 @@ export default function ContactPage() {
               </div>
             </div>
 
-            <form onSubmit={handleMessageSubmit} className="overflow-hidden rounded-xl border border-violet-200 bg-white shadow-[0_16px_35px_rgba(76,29,149,0.05)]">
+            <FaqContactAssistant onContactClick={(question) => {
+              if (question) setMessageForm((current) => ({ ...current, message: question.slice(0, 1000) }));
+              setIsInquiryFormOpen(true);
+            }} />
+
+            {isInquiryFormOpen ? (
+              <form ref={inquiryFormRef} id="contact-inquiry-form" onSubmit={handleMessageSubmit} className="scroll-mt-6 overflow-hidden rounded-xl border border-violet-200 bg-white shadow-[0_16px_35px_rgba(76,29,149,0.05)]">
               {turnstileSiteKey ? (
                 <Script
                   src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
@@ -328,9 +340,8 @@ export default function ContactPage() {
                   <p className="mt-3 text-xs leading-5 text-slate-500">This form is for general inquiries only. The hospital does not provide medical advice through this form.</p>
                 </div>
               </div>
-            </form>
-
-            <FaqCmsAccordion />
+              </form>
+            ) : null}
 
             <div className="overflow-hidden rounded-xl border border-violet-200 bg-white shadow-[0_16px_35px_rgba(76,29,149,0.05)]">
               <div className="flex items-center gap-2 border-b border-violet-100 bg-violet-50/80 px-5 py-3">

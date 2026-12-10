@@ -271,6 +271,33 @@ yellow is 2, and red with a motion-safe pulse is 3 or more.
 | PUT | `/api/admin/faqs/:id` | Update FAQ | required | editor, admin |
 | PATCH | `/api/admin/faqs/:id/archive` | Deactivate FAQ without deleting it | required | editor, admin |
 
+The Contact page FAQ assistant searches only published FAQ questions and answers in the browser; it does not use a generative model or save chat queries. Unanswered questions can be sent through the existing privacy-noticed form to the central hospital mailbox.
+
+### Medical Activities and Patient Registration
+| Method | Endpoint | Purpose | Auth | Role |
+|---|---|---|---|---|
+| GET | `/api/public/medical-activities` | List published activities and public availability only | none | — |
+| GET | `/api/public/medical-activities/:id` | Get a published activity, never patient records | none | — |
+| POST | `/api/public/medical-activities/:activityId/registrations` | Submit a new-patient registration; rate-limited and requires configured server-side encryption | none | — |
+| POST | `/api/public/medical-activities/registrations/status` | Check status using a high-entropy private reference; returns no patient identity | none | — |
+| GET/POST/PUT | `/api/admin/medical-activities` | Manage activity details, publication, registration windows, and capacity | required + MFA + CSRF for mutations | admin, editor |
+| DELETE | `/api/admin/medical-activities/:id` | Delete an activity and permanently delete its linked registrations after explicit confirmation | required + MFA + CSRF | admin, editor |
+| GET | `/api/admin/medical-activities/registrations` | Search and review encrypted registration records | required + MFA | admin, editor |
+| POST | `/api/admin/medical-activities/registrations/:id/approve` | Atomically approve and reserve a slot | required + MFA + CSRF | admin, editor |
+| POST | `/api/admin/medical-activities/registrations/:id/decline` | Decline with a required reason | required + MFA + CSRF | admin, editor |
+| POST | `/api/admin/medical-activities/registrations/:id/cancel` | Cancel an approved registration and free its slot | required + MFA + CSRF | admin, editor |
+| PUT | `/api/admin/medical-activities/registrations/:id/attendance` | Record arrival, attendance, absence, and optional queue number | required + MFA + CSRF | admin, editor |
+| POST | `/api/admin/medical-activities/registrations/follow-ups` | Add an existing patient after staff verify hospital records | required + MFA + CSRF | admin, editor |
+| GET | `/api/admin/medical-activities/registrations/export.csv` | Export only filtered records for authorized staff | required + MFA | admin, editor |
+
+Migrations 0074–0079 create reusable activities and permanent registration records. Patient fields, individual name parts, and references are AES-256-GCM encrypted in the database; a separate HMAC of the reference is used for lookup, and only the reference holder can check status. New records store first, middle, last, and extension in separate encrypted columns; a display full name is assembled by the API, while the legacy full-name column is only read for older records. Registration and status endpoints return no patient name, contact, address, or medical details. The backend key is `MEDICAL_DATA_ENCRYPTION_KEY` (base64-encoded 32-byte key); it must remain server-side. Admin and Editor accounts can access these records, as explicitly selected for this module; the existing roles are not clinical roles. The registration form collects last name, first name, optional middle name, and optional name extension separately.
+
+Migration 0079 blocks exact active duplicate registrations for the same activity when normalized full name, date of birth, and normalized contact number all match. The API rejects these before insertion and a partial unique database index protects against concurrent requests. Declined and cancelled registrations may be retried; fuzzy matches remain flagged for staff review rather than being automatically blocked.
+
+Migration 0075 sets all existing medical activity registration expiration values to PostgreSQL `infinity`, enforces that for future inserts/updates, and makes the old purge RPC a no-op. Registration and follow-up records are not automatically deleted; the legacy retention-policy table is ignored. However, an Admin/Editor-confirmed activity deletion cascades to and permanently deletes its linked registrations from the active database under migration 0077; configured backups may retain copies until they expire. The public privacy notice explains permanent retention unless the activity is explicitly deleted. Permanent storage increases privacy and breach impact, so access must remain restricted and the hospital must govern its records and backups. Records deleted before migration 0075 cannot be restored by it. No database or application seed creates fake event dates or capacities; Admin can create the eye-check-up template with 30 slots, and must set the consultation/surgical activity capacity independently.
+
+Email updates are opt-in, require a patient-provided email, and use the existing server-side Gmail SMTP account. Submission, approval, decline, cancellation, and important activity-detail changes trigger email notifications; update messages include the public activity details link. The Admin save response reports SMTP acceptance counts, not guaranteed final delivery, and warns if recipient lookup or sending fails. No SMS provider is configured. Decline/approval status remains available through the private reference lookup.
+
 ### Editor Change Approval
 Editor-created or edited public content, including uploads and deletes, is queued as a change request. The existing `admin` role is the Super Admin and can inspect readable proposed values, then approve and apply or reject from the notification center. Each proposal also queues an email to active Admins; durable retry state prevents missed delivery during temporary SMTP failures. Admins get an overall notification view for pending proposals and security alerts. Editors get notifications only for rejected requests they submitted, including the Admin's reason when provided, with persistent unread/read state. Admin actions remain immediate. Staged uploads are held in a private `cdh-approval-staging` bucket until applied or rejected. Migration 0062 adds Editor rejection read state; migration 0063 adds proposal email delivery state.
 | Method | Endpoint | Purpose | Auth | Role |

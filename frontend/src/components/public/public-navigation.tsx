@@ -73,6 +73,7 @@ export const publicNavItems: PublicNavItem[] = [
       { href: "/nursing-service", label: "Nursing Service" },
     ],
   },
+  { href: "/medical-activities", label: "Medical Activities" },
   { href: "/trainings", label: "Trainings" },
   { href: "/news", label: "News and Updates" },
   {
