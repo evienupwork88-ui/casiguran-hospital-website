@@ -138,6 +138,7 @@ export type MedicalRegistration = {
 
 const ACTIVITY_COLUMNS = "id, title, description, assigned_specialist, activity_date, capacity, status, registration_open, registration_opens_at, registration_closes_at, include_follow_ups_in_capacity, queue_management_enabled, created_by, updated_by, created_at, updated_at";
 const REGISTRATION_COLUMNS = "id, activity_id, participant_type, status, reference_hash, reference_ciphertext, full_name_ciphertext, first_name_ciphertext, middle_name_ciphertext, last_name_ciphertext, name_extension_ciphertext, date_of_birth_ciphertext, sex_ciphertext, address_ciphertext, contact_number_ciphertext, email_ciphertext, email_consent, reason_ciphertext, medical_concern_ciphertext, search_tokens, duplicate_fingerprint, duplicate_tokens, eligibility_confirmed, privacy_acknowledged, decline_reason, administrative_remarks, reviewed_by, reviewed_at, added_by, attendance_status, attendance_at, queue_number, expires_at, created_at, updated_at";
+const REGISTRATION_BATCH_SIZE = 1000;
 
 function dbFailure(message: string, error: { message: string; code?: string }, code: string): never {
   if (error.code === "P0002") throw new AppError(404, "Registration not found.", "REGISTRATION_NOT_FOUND");
@@ -286,19 +287,28 @@ function requireMedicalDataStorage(): void {
 
 async function loadActivityCounts(activities: ActivityRow[]) {
   if (activities.length === 0) return new Map<string, { approved: number; pending: number }>();
-  let query = supabase.from("medical_activity_registrations").select("activity_id, participant_type, status");
   const activityIds = activities.map((activity) => activity.id);
-  if (activityIds.length) query = query.in("activity_id", activityIds);
-  query = query.gt("expires_at", new Date().toISOString());
-  const { data, error } = await query;
-  if (error) throw new Error(`Failed to load medical activity registration counts: ${error.message}`);
   const includeFollowUps = new Map(activities.map((activity) => [activity.id, activity.include_follow_ups_in_capacity]));
   const counts = new Map<string, { approved: number; pending: number }>();
-  for (const row of data ?? []) {
-    const count = counts.get(row.activity_id) ?? { approved: 0, pending: 0 };
-    if (row.status === "approved" && (row.participant_type === "new_online" || includeFollowUps.get(row.activity_id))) count.approved += 1;
-    if (row.status === "pending_verification") count.pending += 1;
-    counts.set(row.activity_id, count);
+  const expiresAfter = new Date().toISOString();
+  for (let offset = 0; ; ) {
+    const { data, error } = await supabase.from("medical_activity_registrations")
+      .select("id, created_at, activity_id, participant_type, status")
+      .in("activity_id", activityIds)
+      .gt("expires_at", expiresAfter)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + REGISTRATION_BATCH_SIZE - 1);
+    if (error) throw new Error(`Failed to load medical activity registration counts: ${error.message}`);
+    const page = data ?? [];
+    if (page.length === 0) break;
+    for (const row of page) {
+      const count = counts.get(row.activity_id) ?? { approved: 0, pending: 0 };
+      if (row.status === "approved" && (row.participant_type === "new_online" || includeFollowUps.get(row.activity_id))) count.approved += 1;
+      if (row.status === "pending_verification") count.pending += 1;
+      counts.set(row.activity_id, count);
+    }
+    offset += page.length;
   }
   return counts;
 }
@@ -411,13 +421,30 @@ export async function updateMedicalActivity(
   return { activity, emailNotifications };
 }
 
+async function loadMedicalActivitySummaryRegistrations() {
+  const registrations: Array<{ status: string; participant_type: string }> = [];
+  const expiresAfter = new Date().toISOString();
+  for (let offset = 0; ; ) {
+    const { data, error } = await supabase.from("medical_activity_registrations")
+      .select("id, created_at, status, participant_type")
+      .gt("expires_at", expiresAfter)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + REGISTRATION_BATCH_SIZE - 1);
+    if (error) throw new Error(`Failed to load medical activity summary: ${error.message}`);
+    const page = data ?? [];
+    if (page.length === 0) break;
+    registrations.push(...page);
+    offset += page.length;
+  }
+  return registrations;
+}
+
 export async function getMedicalActivitySummary() {
-  const [activities, registrationsResult] = await Promise.all([
+  const [activities, registrations] = await Promise.all([
     listAdminMedicalActivities(),
-    supabase.from("medical_activity_registrations").select("status, participant_type").gt("expires_at", new Date().toISOString()),
+    loadMedicalActivitySummaryRegistrations(),
   ]);
-  if (registrationsResult.error) throw new Error(`Failed to load medical activity summary: ${registrationsResult.error.message}`);
-  const registrations = registrationsResult.data ?? [];
   return {
     totalActiveActivities: activities.filter((activity) => activity.status === "published").length,
     totalRegistrations: registrations.length,
@@ -504,43 +531,74 @@ export async function checkMedicalRegistrationStatus(reference: string) {
 }
 
 async function searchRegistrationRows(query: RegistrationListQuery) {
-  let builder = supabase.from("medical_activity_registrations").select(REGISTRATION_COLUMNS);
-  if (query.activityId) builder = builder.eq("activity_id", query.activityId);
-  if (query.status) builder = builder.eq("status", query.status);
-  if (query.participantType) builder = builder.eq("participant_type", query.participantType);
-  builder = builder.gt("expires_at", new Date().toISOString());
+  const activeAfter = new Date().toISOString();
+  let referenceHash: string | null = null;
+  let searchTokens: string[] | null = null;
   if (query.search) {
     if (/^CDH-[A-Z0-9_-]{20,}$/i.test(query.search)) {
-      builder = builder.eq("reference_hash", hashMedicalReference(query.search));
+      referenceHash = hashMedicalReference(query.search);
     } else {
       const tokens = registrationNameTokens(query.search);
-      if (tokens.length) builder = builder.overlaps("search_tokens", tokens);
+      if (tokens.length) searchTokens = tokens;
     }
   }
-  const { data, error } = await builder.order("created_at", { ascending: false }).limit(1000);
-  if (error) throw new Error(`Failed to load medical activity registrations: ${error.message}`);
-  return (data ?? []) as RegistrationRow[];
+  const rows: RegistrationRow[] = [];
+  for (let offset = 0; ; ) {
+    let builder = supabase.from("medical_activity_registrations").select(REGISTRATION_COLUMNS);
+    if (query.activityId) builder = builder.eq("activity_id", query.activityId);
+    if (query.status) builder = builder.eq("status", query.status);
+    if (query.participantType) builder = builder.eq("participant_type", query.participantType);
+    builder = builder.gt("expires_at", activeAfter);
+    if (referenceHash) builder = builder.eq("reference_hash", referenceHash);
+    else if (searchTokens) builder = builder.overlaps("search_tokens", searchTokens);
+    const { data, error } = await builder
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + REGISTRATION_BATCH_SIZE - 1);
+    if (error) throw new Error(`Failed to load medical activity registrations: ${error.message}`);
+    const page = (data ?? []) as RegistrationRow[];
+    if (page.length === 0) break;
+    rows.push(...page);
+    offset += page.length;
+  }
+  return rows;
 }
 
 export async function listMedicalRegistrations(query: RegistrationListQuery) {
   const rows = await searchRegistrationRows(query);
-  const duplicateTokens = rows.flatMap((row) => row.duplicate_tokens ?? []);
+  const rowIdsByDuplicateToken = new Map<string, Set<string>>();
+  for (const row of rows) {
+    for (const token of row.duplicate_tokens ?? []) {
+      const rowIds = rowIdsByDuplicateToken.get(token) ?? new Set<string>();
+      rowIds.add(row.id);
+      rowIdsByDuplicateToken.set(token, rowIds);
+    }
+  }
   const duplicateMatches = new Set<string>();
-  if (duplicateTokens.length) {
-    let duplicateQuery = supabase.from("medical_activity_registrations")
-      .select("id, duplicate_tokens")
-      .gt("expires_at", new Date().toISOString())
-      .overlaps("duplicate_tokens", [...new Set(duplicateTokens)]);
-    if (query.activityId) duplicateQuery = duplicateQuery.eq("activity_id", query.activityId);
-    const { data, error } = await duplicateQuery;
-    if (error) throw new Error(`Failed to check possible duplicate registrations: ${error.message}`);
-    for (const candidate of data ?? []) {
-      for (const row of rows) {
-        if (row.id !== candidate.id && row.duplicate_tokens.some((token) => (candidate.duplicate_tokens as string[]).includes(token))) {
-          duplicateMatches.add(row.id);
-          duplicateMatches.add(candidate.id);
+  if (rowIdsByDuplicateToken.size > 0) {
+    const expiresAfter = new Date().toISOString();
+    for (let offset = 0; ; ) {
+      let duplicateQuery = supabase.from("medical_activity_registrations")
+        .select("id, created_at, duplicate_tokens")
+        .gt("expires_at", expiresAfter);
+      if (query.activityId) duplicateQuery = duplicateQuery.eq("activity_id", query.activityId);
+      const { data, error } = await duplicateQuery
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + REGISTRATION_BATCH_SIZE - 1);
+      if (error) throw new Error(`Failed to check possible duplicate registrations: ${error.message}`);
+      const candidates = data ?? [];
+      if (candidates.length === 0) break;
+      for (const candidate of candidates) {
+        for (const token of candidate.duplicate_tokens ?? []) {
+          for (const rowId of rowIdsByDuplicateToken.get(token) ?? []) {
+            if (rowId === candidate.id) continue;
+            duplicateMatches.add(rowId);
+            duplicateMatches.add(candidate.id);
+          }
         }
       }
+      offset += candidates.length;
     }
   }
   return rows.map((row) => mapRegistration(row, duplicateMatches.has(row.id)));
@@ -742,19 +800,23 @@ async function notifyActivityRegistrants(activityId: string, activity: MedicalAc
   let accepted = 0;
   let notSent = 0;
   const pageSize = 100;
-  for (let offset = 0; ; offset += pageSize) {
+  const expiresAfter = new Date().toISOString();
+  for (let offset = 0; ; ) {
     const { data, error } = await supabase.from("medical_activity_registrations")
-      .select("email_ciphertext, email_consent, reference_ciphertext")
+      .select("id, created_at, email_ciphertext, email_consent, reference_ciphertext")
       .eq("activity_id", activityId)
       .eq("email_consent", true)
       .in("status", ["pending_verification", "approved"])
-      .gt("expires_at", new Date().toISOString())
+      .gt("expires_at", expiresAfter)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .range(offset, offset + pageSize - 1);
     if (error) {
       console.error("[medical activity update notifications could not load recipients]", error.code ?? "UNKNOWN");
       return { accepted, notSent, recipientLookupFailed: true };
     }
     const recipients = data ?? [];
+    if (recipients.length === 0) break;
     for (let index = 0; index < recipients.length; index += 10) {
       const batch = recipients.slice(index, index + 10);
       const results = await Promise.all(batch.map((recipient) =>
@@ -763,7 +825,7 @@ async function notifyActivityRegistrants(activityId: string, activity: MedicalAc
       accepted += results.filter(Boolean).length;
       notSent += results.filter((result) => !result).length;
     }
-    if (recipients.length < pageSize) break;
+    offset += recipients.length;
   }
   return { accepted, notSent, recipientLookupFailed: false };
 }
