@@ -8,3 +8,7 @@ const adminOnlyPaths = [
 export function isAdminOnlyPath(pathname: string): boolean {
   return adminOnlyPaths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
+
+export function canManageMedicalActivityData(role: "admin" | "editor"): boolean {
+  return role === "admin";
+}
