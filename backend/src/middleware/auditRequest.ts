@@ -14,8 +14,9 @@ const authActions: Record<string, string> = {
 function getAuditDetails(req: Request, statusCode: number) {
   const method = req.method.toUpperCase();
   const route = req.originalUrl.split("?")[0].slice(0, 500);
+  const normalizedRoute = route.toLowerCase().replace(/\/+$/, "") || "/";
   const authAction = method === "POST" ? authActions[route] : undefined;
-  const isAdminRoute = route.startsWith("/api/admin/");
+  const isAdminRoute = normalizedRoute.startsWith("/api/admin/");
   const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
 
   if (authAction) {
@@ -36,6 +37,26 @@ function getAuditDetails(req: Request, statusCode: number) {
 
   if (statusCode === 401 || statusCode === 403) {
     return { eventType: "access_denied" as const, action: "admin_access_denied", method, route };
+  }
+
+  if (method === "GET") {
+    if (normalizedRoute === "/api/admin/medical-activities/registrations") {
+      return {
+        eventType: "admin_action" as const,
+        action: "medical-activities.registrations.view",
+        method,
+        route: "/api/admin/medical-activities/registrations",
+      };
+    }
+
+    if (normalizedRoute === "/api/admin/medical-activities/registrations/export.csv") {
+      return {
+        eventType: "admin_action" as const,
+        action: "medical-activities.registrations.export",
+        method,
+        route: "/api/admin/medical-activities/registrations/export.csv",
+      };
+    }
   }
 
   if (isMutation) {
