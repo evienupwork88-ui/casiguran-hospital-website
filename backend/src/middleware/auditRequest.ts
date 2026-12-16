@@ -15,21 +15,21 @@ function getAuditDetails(req: Request, statusCode: number) {
   const method = req.method.toUpperCase();
   const route = req.originalUrl.split("?")[0].slice(0, 500);
   const normalizedRoute = route.toLowerCase().replace(/\/+$/, "") || "/";
-  const authAction = method === "POST" ? authActions[route] : undefined;
+  const authAction = method === "POST" ? authActions[normalizedRoute] : undefined;
   const isAdminRoute = normalizedRoute.startsWith("/api/admin/");
   const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
 
   if (authAction) {
-    const action = route === "/api/auth/login"
+    const action = normalizedRoute === "/api/auth/login"
       ? statusCode >= 400 ? "login_failed" : "password_verified"
-      : route === "/api/auth/mfa/verify"
+      : normalizedRoute === "/api/auth/mfa/verify"
         ? statusCode >= 400 ? "mfa_verification_failed" : "login_completed"
         : statusCode >= 400 ? `${authAction}_failed` : authAction;
     return {
       eventType: "auth_event" as const,
       action,
       method,
-      route,
+      route: normalizedRoute,
     };
   }
 

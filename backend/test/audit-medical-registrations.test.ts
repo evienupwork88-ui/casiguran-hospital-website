@@ -15,7 +15,7 @@ globalThis.fetch = async (_input, init) => {
   return new Response(null, { status: 201 });
 };
 
-async function captureAudit(path: string, statusCode: number) {
+async function captureAudit(path: string, statusCode: number, method = "GET") {
   const { auditRequest } = await import("../src/middleware/auditRequest");
   let timeout: ReturnType<typeof setTimeout>;
   const auditPromise = new Promise<Record<string, unknown> | undefined>((resolve) => {
@@ -26,7 +26,7 @@ async function captureAudit(path: string, statusCode: number) {
     timeout = setTimeout(() => resolve(undefined), 250);
   });
   const req = {
-    method: "GET",
+    method,
     originalUrl: path,
     user: { id: "fake-admin-id", email: "admin@example.invalid" },
     ip: "127.0.0.1",
@@ -83,4 +83,32 @@ test("denied registration requests remain access_denied audit events", async () 
   assert.equal(audit.action, "admin_access_denied");
   assert.equal(audit.status_code, 403);
   assert.equal(JSON.stringify(audit).includes("private-search-term"), false);
+});
+
+test("login auth events match normalized paths and log the canonical route", async () => {
+  const audit = await captureAudit(
+    "/api/auth/LOGIN/?returnTo=%2Fadmin",
+    200,
+    "POST",
+  );
+
+  assert.equal(audit.event_type, "auth_event");
+  assert.equal(audit.action, "password_verified");
+  assert.equal(audit.method, "POST");
+  assert.equal(audit.route, "/api/auth/login");
+  assert.equal(audit.status_code, 200);
+});
+
+test("MFA verification failures match normalized paths and log the canonical route", async () => {
+  const audit = await captureAudit(
+    "/API/AUTH/MFA/VERIFY/?source=admin",
+    401,
+    "POST",
+  );
+
+  assert.equal(audit.event_type, "auth_event");
+  assert.equal(audit.action, "mfa_verification_failed");
+  assert.equal(audit.method, "POST");
+  assert.equal(audit.route, "/api/auth/mfa/verify");
+  assert.equal(audit.status_code, 401);
 });
