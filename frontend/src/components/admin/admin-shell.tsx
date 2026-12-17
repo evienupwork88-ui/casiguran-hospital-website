@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -30,16 +31,17 @@ import { ApiRequestError, getMe, logout, refreshSessionActivity, type AuthUser }
 import { isAdminOnlyPath } from "@/lib/admin-permissions";
 import { approveAndApplyChangeRequest, markRejectedChangeRequestRead, rejectChangeRequest } from "@/lib/api/admin-change-requests";
 import { ChangeRequestSummary } from "@/components/admin/change-request-summary";
+import { AdminPageHeader } from "@/components/admin/ui";
 import { useServerClock } from "@/lib/hooks/use-server-clock";
 
 const patientCareItems = [
-  { href: "/admin/opd", label: "OPD page", icon: Activity },
+  { href: "/admin/opd", label: "OPD", icon: Activity },
   { href: "/admin/emergency-department", label: "Emergency Department", icon: HeartPulse },
-  { href: "/admin/radiology", label: "Radiology page", icon: HeartPulse },
+  { href: "/admin/radiology", label: "Radiology", icon: HeartPulse },
   { href: "/admin/general-medicine", label: "General Medicine", icon: HeartPulse },
   { href: "/admin/obstetrics-and-gynecology", label: "Obstetrics and Gynecology", icon: HeartPulse },
   { href: "/admin/pediatrics", label: "Pediatrics", icon: HeartPulse },
-  { href: "/admin/dental", label: "Dental page", icon: HeartPulse },
+  { href: "/admin/dental", label: "Dental", icon: HeartPulse },
   { href: "/admin/medical-social-service", label: "Medical Social Service", icon: HeartPulse },
   { href: "/admin/nutrition-and-dietetics", label: "Nutrition and Dietetics", icon: HeartPulse },
   { href: "/admin/pharmacy", label: "Pharmacy", icon: HeartPulse },
@@ -101,6 +103,18 @@ function isPatientCarePath(pathname: string): boolean {
   return patientCareItems.some((item) => isNavigationPathActive(pathname, item.href));
 }
 
+function getNavigationSection(pathname: string): string {
+  const section = navigation.find((group) =>
+    group.items.some((item) =>
+      "href" in item
+        ? Boolean(item.href && isNavigationPathActive(pathname, item.href))
+        : item.children.some((child) => isNavigationPathActive(pathname, child.href)),
+    ),
+  )?.section;
+
+  return section ?? (pathname.startsWith("/admin/notifications") ? "System" : "Overview");
+}
+
 type AdminUserMeta = {
   fullName?: string;
   role?: AuthUser["role"];
@@ -136,6 +150,7 @@ export function AdminShell({
   const pathname = usePathname();
   const activePathname = normalizeAdminPathname(pathname);
   const router = useRouter();
+  const navigationSection = getNavigationSection(activePathname);
   const isAuditHistory = isNavigationPathActive(activePathname, "/admin/audit-logs");
   const [currentRole, setCurrentRole] = useState<AdminUserMeta["role"]>(user?.role);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -435,7 +450,7 @@ export function AdminShell({
   }
 
   return (
-    <div className="admin-theme fixed inset-0 overflow-hidden bg-[#f5f3ff] text-slate-900">
+    <div className="admin-theme fixed inset-0 overflow-hidden bg-[#f8f9fc] text-slate-900">
       <div className="flex h-full overflow-hidden">
         <div
           aria-hidden={mobileOpen ? "false" : "true"}
@@ -447,31 +462,34 @@ export function AdminShell({
           ref={mobileMenuRef}
           id="admin-sidebar-navigation"
           aria-label="Admin navigation"
-          className={`fixed inset-y-0 left-0 z-50 flex h-dvh flex-col border-r border-violet-400/20 bg-[linear-gradient(180deg,#2e1065_0%,#1f1635_100%)] text-slate-100 shadow-[0_20px_50px_rgba(46,16,101,0.26)] transition-all duration-200 lg:relative ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${isCollapsed ? "lg:w-[84px]" : "lg:w-[260px]"} ${isCollapsed ? "w-[84px]" : "w-[260px]"}`}
+          className={`fixed inset-y-0 left-0 z-50 flex h-dvh flex-col border-r border-violet-400/20 bg-[#21164f] text-slate-100 shadow-[0_20px_50px_rgba(46,16,101,0.2)] transition-all duration-200 lg:relative ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${isCollapsed ? "lg:w-[76px]" : "lg:w-[248px]"} ${isCollapsed ? "w-[76px]" : "w-[248px]"}`}
         >
-          <div className="flex shrink-0 items-center justify-between border-b border-violet-400/20 px-3 py-4">
-            <div className={`flex items-center gap-3 ${isCollapsed ? "lg:justify-center lg:w-full" : ""}`}>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-200/15 ring-1 ring-violet-200/30">
-                <span className="text-xs font-bold tracking-[0.22em] text-violet-100">CDH</span>
+          <div className="flex shrink-0 items-center justify-between border-b border-violet-300/20 px-3 py-3">
+            <div className={`flex min-w-0 items-center gap-2.5 ${isCollapsed ? "lg:w-full lg:justify-center" : ""}`}>
+              <div className="flex shrink-0 items-center -space-x-1.5">
+                <Image
+                  src="/pga-logo.png"
+                  alt="Provincial Government of Aurora seal"
+                  width={34}
+                  height={34}
+                  className="relative z-10 rounded-full border border-white/60 bg-white object-contain"
+                />
+                <Image
+                  src="/cdh-logo-circle.png"
+                  alt="Casiguran District Hospital seal"
+                  width={34}
+                  height={34}
+                  className="rounded-full border border-white/60 bg-white object-contain"
+                />
               </div>
 
               {!isCollapsed && (
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-violet-200">CDH CMS</p>
-                  <h2 className="mt-1 text-base font-semibold text-white">Admin Console</h2>
+                <div className="min-w-0 leading-tight">
+                  <p className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-violet-200">CDH · CMS</p>
+                  <h2 className="mt-1 text-sm font-semibold text-white">Admin Console</h2>
                 </div>
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setIsCollapsed((current) => !current)}
-              className="hidden h-9 w-9 items-center justify-center rounded-xl border border-violet-300/25 bg-white/5 text-violet-100 transition hover:bg-white/10 lg:inline-flex"
-              aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              {isCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-            </button>
 
             <button
               type="button"
@@ -484,8 +502,8 @@ export function AdminShell({
             </button>
           </div>
 
-          <nav className="flex-1 overscroll-contain overflow-y-auto px-3 py-4">
-            <div className="space-y-5">
+          <nav className="flex-1 overscroll-contain overflow-y-auto px-2.5 py-3">
+            <div className="space-y-4">
               {navigation.map((group) => {
                 const visibleItems = group.items.filter((item) => {
                   if (currentRole === "admin" || !("href" in item)) return true;
@@ -501,7 +519,7 @@ export function AdminShell({
                     </p>
                   )}
 
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     {visibleItems.map((item) => {
                       const Icon = item.icon;
                       const children = "children" in item ? item.children : undefined;
@@ -525,7 +543,7 @@ export function AdminShell({
                               aria-label={isCollapsed ? item.label : undefined}
                               aria-expanded={patientCareOpen}
                               className={[
-                                "group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all duration-200",
+                                "group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors duration-150",
                                 isCollapsed ? "justify-center px-2.5" : "",
                                 isActive
                                   ? "bg-violet-100 text-violet-900 shadow-sm ring-2 ring-[var(--gold-400)]"
@@ -534,7 +552,7 @@ export function AdminShell({
                             >
                               <span
                                 className={[
-                                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent",
+                                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-transparent",
                                   isActive ? "bg-violet-700 text-white" : "bg-white/6 text-violet-100 group-hover:bg-white/10",
                                 ].join(" ")}
                               >
@@ -566,7 +584,7 @@ export function AdminShell({
                                         setMobileOpen(false);
                                       }}
                                       className={[
-                                        "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
+                                        "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] transition-colors",
                                         childActive
                                           ? "bg-violet-100/95 font-semibold text-violet-950"
                                           : "text-violet-50/80 hover:bg-white/8 hover:text-white",
@@ -600,7 +618,7 @@ export function AdminShell({
                           title={isCollapsed ? item.label : undefined}
                           aria-label={isCollapsed ? item.label : undefined}
                           className={[
-                            "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
+                            "group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-150",
                             isCollapsed ? "justify-center px-2.5" : "",
                             isActive
                               ? "bg-violet-100 text-violet-900 shadow-sm ring-2 ring-[var(--gold-400)]"
@@ -609,7 +627,7 @@ export function AdminShell({
                         >
                           <span
                             className={[
-                              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent",
+                              "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-transparent",
                               isActive ? "bg-violet-700 text-white" : "bg-white/6 text-violet-100 group-hover:bg-white/10",
                             ].join(" ")}
                           >
@@ -627,17 +645,17 @@ export function AdminShell({
             </div>
           </nav>
 
-          <div className="shrink-0 border-t border-violet-400/20 px-3 py-4">
-            <div className="rounded-[20px] border border-violet-300/20 bg-white/5 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <div className="shrink-0 border-t border-violet-300/20 px-2.5 py-3">
+            <div className="rounded-xl border border-violet-300/20 bg-white/5 p-2.5">
               <div className={`flex items-center gap-3 ${isCollapsed ? "justify-center" : ""}`}>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-200 via-violet-100 to-white text-sm font-bold text-violet-900 shadow-inner">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-violet-900">
                   {(user?.fullName ?? "A").charAt(0).toUpperCase()}
                 </div>
 
                 {!isCollapsed && (
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-white">{user?.fullName ?? "Admin"}</p>
-                    <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.16em] text-violet-200">
+                    <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-violet-200">
                       {currentRole === "admin" ? "Administrator" : currentRole === "editor" ? "Editor" : "Staff"}
                     </p>
                   </div>
@@ -648,7 +666,8 @@ export function AdminShell({
                 type="button"
                 onClick={() => void handleLogout()}
                 disabled={isLoggingOut || isShellLoggingOut}
-                className={`mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-200 to-violet-100 px-3 py-2.5 text-sm font-semibold text-violet-900 shadow-[0_10px_24px_rgba(196,181,253,0.25)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 ${isCollapsed ? "lg:px-2" : ""}`}
+                title={isCollapsed ? "Logout" : undefined}
+                className={`mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white px-3 py-2 text-sm font-semibold text-violet-950 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60 ${isCollapsed ? "lg:px-2" : ""}`}
               >
                 <LogOut size={16} />
                 {!isCollapsed && <span>{isLoggingOut || isShellLoggingOut ? "Logging out..." : "Logout"}</span>}
@@ -658,35 +677,32 @@ export function AdminShell({
           </div>
         </aside>
 
-        <main className="min-h-0 min-w-0 flex-1 overscroll-contain overflow-y-auto bg-[#f5f3ff]">
-          <div className="mx-auto min-w-0 w-full max-w-none px-3 pb-8 pt-4 sm:px-6 sm:pt-5 lg:px-8 lg:pt-6">
-            <header className={`relative z-50 rounded-[24px] border border-violet-200 bg-white/90 p-4 shadow-[0_18px_45px_rgba(91,33,182,0.05)] backdrop-blur-sm sm:p-5 ${isAuditHistory ? "mb-5 shrink-0" : "mb-8"}`}>
-              <div className="flex items-center justify-between gap-3">
+        <main className="min-h-0 min-w-0 flex-1 overscroll-contain overflow-y-auto bg-[#f8f9fc]">
+          <div className="mx-auto min-w-0 w-full max-w-none px-3 pb-6 pt-3 sm:px-5 sm:pt-4 lg:px-7">
+            <header className={`relative z-50 mb-5 border-b-2 border-[var(--gold-400)] bg-white px-3 py-2.5 shadow-[0_4px_16px_rgba(37,27,88,0.05)] sm:px-4 ${isAuditHistory ? "shrink-0" : ""}`}>
+              <div className="flex min-h-11 items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <button
                     type="button"
                     onClick={() => setMobileOpen((current) => !current)}
-                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-violet-200 bg-violet-50 text-violet-700 lg:hidden"
-                    aria-label="Open sidebar navigation"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-200 bg-violet-50 text-violet-700 lg:hidden"
+                    aria-label={mobileOpen ? "Close sidebar navigation" : "Open sidebar navigation"}
                     aria-expanded={mobileOpen}
                     aria-controls="admin-sidebar-navigation"
                   >
-                    <Menu size={18} />
+                    {mobileOpen ? <X size={18} /> : <Menu size={18} />}
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setIsCollapsed((current) => !current)}
-                    className="hidden h-10 w-10 items-center justify-center rounded-xl border border-violet-200 bg-violet-50 text-violet-700 transition hover:bg-violet-100 lg:inline-flex"
+                    className="hidden h-9 w-9 items-center justify-center rounded-lg border border-violet-200 bg-violet-50 text-violet-700 transition hover:bg-violet-100 lg:inline-flex"
                     aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                   >
                     {isCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
                   </button>
 
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-violet-700">Operations</p>
-                    <h1 className="mt-1 break-words text-lg font-semibold tracking-[-0.04em] text-slate-900 sm:text-2xl">{title}</h1>
-                  </div>
+                  <AdminPageHeader eyebrow={navigationSection} title={title} />
                 </div>
 
                 <div className="flex items-center gap-2 sm:gap-3">
@@ -846,12 +862,6 @@ export function AdminShell({
                     ) : null}
                   </div>
 
-                  <div className="hidden items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-sm text-violet-800 sm:flex">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-700 text-xs font-semibold text-white">
-                      {(user?.fullName ?? "A").charAt(0).toUpperCase()}
-                    </span>
-                    <span className="font-medium">{user?.fullName ?? "Admin"}</span>
-                  </div>
                 </div>
               </div>
             </header>
