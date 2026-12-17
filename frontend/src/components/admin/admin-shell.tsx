@@ -454,7 +454,7 @@ export function AdminShell({
       <div className="flex h-full overflow-hidden">
         <div
           aria-hidden={mobileOpen ? "false" : "true"}
-          className={`fixed inset-0 z-40 bg-slate-950/40 transition-opacity duration-200 lg:hidden ${mobileOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
+          className={`fixed inset-0 z-[60] bg-slate-950/40 transition-opacity duration-200 lg:hidden ${mobileOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
           onClick={() => setMobileOpen(false)}
         />
 
@@ -462,7 +462,7 @@ export function AdminShell({
           ref={mobileMenuRef}
           id="admin-sidebar-navigation"
           aria-label="Admin navigation"
-          className={`fixed inset-y-0 left-0 z-50 flex h-dvh flex-col border-r border-violet-400/20 bg-[#21164f] text-slate-100 shadow-[0_20px_50px_rgba(46,16,101,0.2)] transition-all duration-200 lg:relative ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${isCollapsed ? "lg:w-[76px]" : "lg:w-[248px]"} ${isCollapsed ? "w-[76px]" : "w-[248px]"}`}
+          className={`fixed inset-y-0 left-0 z-[70] flex h-dvh flex-col border-r border-violet-400/20 bg-[#21164f] text-slate-100 shadow-[0_20px_50px_rgba(46,16,101,0.2)] transition-all duration-200 lg:z-50 lg:relative ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${isCollapsed ? "lg:w-[76px]" : "lg:w-[248px]"} ${isCollapsed ? "w-[76px]" : "w-[248px]"}`}
         >
           <div className="flex shrink-0 items-center justify-between border-b border-violet-300/20 px-3 py-3">
             <div className={`flex min-w-0 items-center gap-2.5 ${isCollapsed ? "lg:w-full lg:justify-center" : ""}`}>
@@ -502,8 +502,8 @@ export function AdminShell({
             </button>
           </div>
 
-          <nav className="flex-1 overscroll-contain overflow-y-auto px-2.5 py-3">
-            <div className="space-y-4">
+          <nav className="min-h-0 flex-1 overflow-y-auto px-2.5 py-1.5 lg:overflow-y-auto">
+            <div className="space-y-1.5">
               {navigation.map((group) => {
                 const visibleItems = group.items.filter((item) => {
                   if (currentRole === "admin" || !("href" in item)) return true;
@@ -514,7 +514,7 @@ export function AdminShell({
                 return (
                 <div key={group.section}>
                   {!isCollapsed && (
-                    <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.22em] text-violet-200/80">
+                    <p className="mb-0.5 px-3 text-[9px] font-semibold uppercase tracking-[0.18em] text-violet-200/80">
                       {group.section}
                     </p>
                   )}
@@ -543,7 +543,7 @@ export function AdminShell({
                               aria-label={isCollapsed ? item.label : undefined}
                               aria-expanded={patientCareOpen}
                               className={[
-                                "group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors duration-150",
+                                "group flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium transition-colors duration-150",
                                 isCollapsed ? "justify-center px-2.5" : "",
                                 isActive
                                   ? "bg-violet-100 text-violet-900 shadow-sm ring-2 ring-[var(--gold-400)]"
@@ -552,7 +552,7 @@ export function AdminShell({
                             >
                               <span
                                 className={[
-                                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-transparent",
+                                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-transparent",
                                   isActive ? "bg-violet-700 text-white" : "bg-white/6 text-violet-100 group-hover:bg-white/10",
                                 ].join(" ")}
                               >
@@ -618,7 +618,7 @@ export function AdminShell({
                           title={isCollapsed ? item.label : undefined}
                           aria-label={isCollapsed ? item.label : undefined}
                           className={[
-                            "group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-150",
+                            "group flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors duration-150",
                             isCollapsed ? "justify-center px-2.5" : "",
                             isActive
                               ? "bg-violet-100 text-violet-900 shadow-sm ring-2 ring-[var(--gold-400)]"
@@ -627,7 +627,7 @@ export function AdminShell({
                         >
                           <span
                             className={[
-                              "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-transparent",
+                              "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-transparent",
                               isActive ? "bg-violet-700 text-white" : "bg-white/6 text-violet-100 group-hover:bg-white/10",
                             ].join(" ")}
                           >
@@ -645,41 +645,38 @@ export function AdminShell({
             </div>
           </nav>
 
-          <div className="shrink-0 border-t border-violet-300/20 px-2.5 py-3">
-            <div className="rounded-xl border border-violet-300/20 bg-white/5 p-2.5">
-              <div className={`flex items-center gap-3 ${isCollapsed ? "justify-center" : ""}`}>
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-violet-900">
+          <div className="shrink-0 border-t border-violet-300/20 px-2.5 py-2">
+            <div className={`flex h-8 items-center gap-2 rounded-lg border border-violet-300/20 bg-white/5 px-1.5 ${isCollapsed ? "justify-center" : ""}`}>
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-xs font-bold text-violet-900">
                   {(user?.fullName ?? "A").charAt(0).toUpperCase()}
                 </div>
 
                 {!isCollapsed && (
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-white">{user?.fullName ?? "Admin"}</p>
-                    <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-violet-200">
-                      {currentRole === "admin" ? "Administrator" : currentRole === "editor" ? "Editor" : "Staff"}
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <p className="truncate text-xs font-semibold text-white">{user?.fullName ?? "Admin"}</p>
+                    <p className="truncate text-[9px] font-medium uppercase text-violet-200">
+                      {currentRole === "admin" ? "Admin" : currentRole === "editor" ? "Editor" : "Staff"}
                     </p>
                   </div>
                 )}
-              </div>
 
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                disabled={isLoggingOut || isShellLoggingOut}
-                title={isCollapsed ? "Logout" : undefined}
-                className={`mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white px-3 py-2 text-sm font-semibold text-violet-950 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60 ${isCollapsed ? "lg:px-2" : ""}`}
-              >
-                <LogOut size={16} />
-                {!isCollapsed && <span>{isLoggingOut || isShellLoggingOut ? "Logging out..." : "Logout"}</span>}
-              </button>
-              {logoutError && !isCollapsed ? <p role="alert" className="mt-2 text-xs text-red-200">{logoutError}</p> : null}
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  disabled={isLoggingOut || isShellLoggingOut}
+                  title="Logout"
+                  aria-label="Logout"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/20 bg-white text-violet-950 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <LogOut size={15} />
+                </button>
             </div>
+            {logoutError && !isCollapsed ? <p role="alert" className="mt-1 text-[10px] text-red-200">{logoutError}</p> : null}
           </div>
         </aside>
 
         <main className="min-h-0 min-w-0 flex-1 overscroll-contain overflow-y-auto bg-[#f8f9fc]">
-          <div className="mx-auto min-w-0 w-full max-w-none px-3 pb-6 pt-3 sm:px-5 sm:pt-4 lg:px-7">
-            <header className={`relative z-50 mb-5 border-b-2 border-[var(--gold-400)] bg-white px-3 py-2.5 shadow-[0_4px_16px_rgba(37,27,88,0.05)] sm:px-4 ${isAuditHistory ? "shrink-0" : ""}`}>
+          <header className={`relative z-50 w-full border-b-2 border-[var(--gold-400)] bg-white px-3 py-2.5 shadow-[0_4px_16px_rgba(37,27,88,0.05)] sm:px-5 ${isAuditHistory ? "shrink-0" : ""}`}>
               <div className="flex min-h-11 items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <button
@@ -864,8 +861,9 @@ export function AdminShell({
 
                 </div>
               </div>
-            </header>
+          </header>
 
+          <div className="mx-auto min-w-0 w-full max-w-none px-3 pb-6 pt-5 sm:px-5 lg:px-7">
             {children}
           </div>
         </main>
