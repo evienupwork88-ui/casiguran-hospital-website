@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AdminBadge, AdminButton, AdminCard, AdminEmptyState, AdminModal } from "@/components/admin/ui";
 import { RateFeesSlideshowManager } from "@/components/admin/rate-fees-slideshow-manager";
 import { useNotifications } from "@/components/providers/notification-provider";
 import { getMe } from "@/lib/api/auth";
@@ -49,11 +50,10 @@ function RateFeeForm({
   isSubmitting: boolean;
   error: string;
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
-  onCancel?: () => void;
+  onCancel: () => void;
 }) {
   return (
-    <form onSubmit={onSubmit} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      {isEditing ? null : <h2 className="mb-4 text-lg font-semibold text-slate-900">Add rate or fee</h2>}
+    <form onSubmit={onSubmit}>
       <div className="grid gap-4 md:grid-cols-2">
         <label className="block text-sm font-medium text-slate-700 md:col-span-2">
           Item or service
@@ -85,7 +85,7 @@ function RateFeeForm({
       </div>
       {error ? <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
       <div className="mt-5 flex justify-end gap-2">
-        {isEditing && onCancel ? <button type="button" onClick={onCancel} disabled={isSubmitting} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-60">Cancel</button> : null}
+        <button type="button" onClick={onCancel} disabled={isSubmitting} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-60">Cancel</button>
         <button type="submit" disabled={isSubmitting} className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{isSubmitting ? "Saving..." : isEditing ? "Update item" : "Add item"}</button>
       </div>
     </form>
@@ -99,6 +99,7 @@ export default function AdminRateFeesPage() {
   const [activeSection, setActiveSection] = useState(ALL_RATE_FEE_SECTIONS);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -121,6 +122,12 @@ export default function AdminRateFeesPage() {
     void getMe().then((user) => setIsAdmin(user.role === "admin")).catch(() => setIsAdmin(false));
   }, []);
 
+  useEffect(() => {
+    if (!isFormOpen) return;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, [isFormOpen]);
+
   const categoryItems = items.filter((item) => item.category === activeCategory);
   const sectionOptions = getRateFeeSectionOptions(categoryItems);
   const visibleCategoryItems = filterRateFeeItemsBySection(categoryItems, activeSection);
@@ -129,7 +136,13 @@ export default function AdminRateFeesPage() {
   function resetForm() {
     setForm(emptyForm);
     setEditingId(null);
+    setIsFormOpen(false);
     setError("");
+  }
+
+  function beginCreate() {
+    resetForm();
+    setIsFormOpen(true);
   }
 
   function beginEdit(item: RateFeeItem) {
@@ -144,6 +157,7 @@ export default function AdminRateFeesPage() {
       isActive: item.isActive,
     });
     setError("");
+    setIsFormOpen(true);
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -183,10 +197,14 @@ export default function AdminRateFeesPage() {
 
   return (
     <AdminShell title="Rate & Fees">
-      <p className="mb-6 text-slate-600">Manage the prices shown on the public Rate and Fees page. Changes are recorded in Audit History.</p>
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <p className="max-w-3xl text-sm leading-6 text-slate-600">Manage the prices shown on the public Rate and Fees page. Changes are recorded in Audit History.</p>
+        <AdminButton type="button" onClick={beginCreate} className="whitespace-nowrap">Add rate or fee</AdminButton>
+      </div>
+
       <RateFeesSlideshowManager />
 
-      <div role="tablist" aria-label="Rate and fee categories" className="mb-6 flex gap-2 overflow-x-auto pb-2">
+      <div role="tablist" aria-label="Rate and fee categories" className="mb-5 flex gap-2 overflow-x-auto pb-2">
         {categories.map((category) => (
           <button
             key={category}
@@ -201,30 +219,17 @@ export default function AdminRateFeesPage() {
         ))}
       </div>
 
-      <CmsSpreadsheetImport
-        key={activeCategory}
-        resource="rate-fees"
-        rateFeeCategory={activeCategory}
-        onImported={loadItems}
-      />
-
-      {!editingId ? (
-        <div className="mb-8">
-          <RateFeeForm form={form} setForm={setForm} columns={columns} isEditing={false} isSubmitting={isSubmitting} error={error} onSubmit={handleSubmit} />
-        </div>
-      ) : null}
+      <CmsSpreadsheetImport key={activeCategory} resource="rate-fees" rateFeeCategory={activeCategory} onImported={loadItems} />
 
       <label className="mb-4 flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-700">
         Filter section
-        <select value={activeSection} onChange={(event) => { setActiveSection(event.target.value); setSelectedIds([]); }} className="min-w-56 rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 shadow-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200">
+        <select value={activeSection} onChange={(event) => { setActiveSection(event.target.value); setSelectedIds([]); }} className="min-w-56 rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-800 shadow-sm">
           <option value={ALL_RATE_FEE_SECTIONS}>All sections</option>
-          {sectionOptions.map((section) => (
-            <option key={section} value={section}>{section === OTHER_RATE_FEE_SECTION ? "Other services" : section}</option>
-          ))}
+          {sectionOptions.map((section) => <option key={section} value={section}>{section === OTHER_RATE_FEE_SECTION ? "Other services" : section}</option>)}
         </select>
       </label>
 
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={visibleCategoryItems.length > 0 && visibleCategoryItems.every((item) => selectedIds.includes(item.id))} onChange={(event) => setSelectedIds(event.target.checked ? visibleCategoryItems.map((item) => item.id) : [])} />
           Select all in current section
@@ -234,57 +239,63 @@ export default function AdminRateFeesPage() {
           await loadItems();
         }} />
       </div>
-      <div className="max-h-[65dvh] overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[720px] divide-y divide-slate-200">
-          <thead className="sticky top-0 z-10 bg-slate-50 shadow-sm">
-            <tr>
-              <th className="w-10 px-4 py-3"><input type="checkbox" aria-label="Select all rate and fee items in this section" checked={visibleCategoryItems.length > 0 && visibleCategoryItems.every((item) => selectedIds.includes(item.id))} onChange={(event) => setSelectedIds(event.target.checked ? visibleCategoryItems.map((item) => item.id) : [])} /></th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Section / Item</th>
-              {columns.map((column) => <th key={column} className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">{column}</th>)}
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Status</th>
-              <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200">
-            {isLoading ? (
-              <tr><td colSpan={columns.length + 4} className="px-4 py-8 text-center text-sm text-slate-500">Loading rate and fee items...</td></tr>
-            ) : visibleCategoryItems.length === 0 ? (
-              <tr><td colSpan={columns.length + 4} className="px-4 py-8 text-center text-sm text-slate-500">No items in this category yet.</td></tr>
-            ) : visibleCategoryItems.map((item) => (
-              <tr key={item.id} className="hover:bg-slate-50">
-                <td className="px-4 py-3"><input type="checkbox" aria-label={`Select rate or fee ${item.itemName}`} checked={selectedIds.includes(item.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /></td>
-                <td className="px-4 py-3 text-sm text-slate-800">
-                  {item.section ? <span className="mr-2 text-xs font-semibold uppercase text-violet-700">{item.section} /</span> : null}
-                  <span className="font-medium">{item.itemName}</span>
-                  <span className="ml-2 text-xs text-slate-400">Order {item.displayOrder}</span>
-                </td>
-                {[item.price1, item.price2, item.price3].slice(0, columns.length).map((price, index) => <td key={index} className="px-4 py-3 text-right text-sm tabular-nums text-slate-700">{price || "—"}</td>)}
-                <td className="px-4 py-3 text-sm">{item.isActive ? "Published" : "Hidden"}</td>
-                <td className="px-4 py-3 text-right text-sm">
-                  <button type="button" onClick={() => beginEdit(item)} className="font-semibold text-violet-700 hover:text-violet-900">Edit</button>
-                  {isAdmin ? <button type="button" onClick={() => void handleDelete(item)} className="ml-3 font-semibold text-red-700 hover:text-red-900">Delete</button> : null}
-                </td>
+
+      <div className="hidden xl:block">
+        <div className="max-h-[65dvh] overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <table className="w-full table-fixed divide-y divide-slate-200">
+            <colgroup>
+              <col style={{ width: "40px" }} />
+              <col style={{ width: "34%" }} />
+              {columns.map((column) => <col key={column} style={{ width: `${33 / columns.length}%` }} />)}
+              <col style={{ width: "10%" }} />
+              <col style={{ width: "18%" }} />
+            </colgroup>
+            <thead className="sticky top-0 z-10 bg-slate-50 shadow-sm">
+              <tr>
+                <th className="px-2 py-3"><input type="checkbox" aria-label="Select all rate and fee items in this section" checked={visibleCategoryItems.length > 0 && visibleCategoryItems.every((item) => selectedIds.includes(item.id))} onChange={(event) => setSelectedIds(event.target.checked ? visibleCategoryItems.map((item) => item.id) : [])} /></th>
+                <th className="px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Section / Item</th>
+                {columns.map((column) => <th key={column} className="px-2 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">{column}</th>)}
+                <th className="px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Status</th>
+                <th className="px-2 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {editingId ? (
-        <div
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-5"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isSubmitting) resetForm();
-          }}
-        >
-          <section role="dialog" aria-modal="true" aria-labelledby="edit-rate-fee-title" className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6">
-            <div className="mb-5 flex items-center justify-between gap-4">
-              <h2 id="edit-rate-fee-title" className="text-xl font-semibold text-slate-900">Edit rate or fee</h2>
-              <button type="button" onClick={resetForm} disabled={isSubmitting} aria-label="Close edit rate or fee modal" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-60">Close</button>
-            </div>
-            <RateFeeForm form={form} setForm={setForm} columns={columns} isEditing isSubmitting={isSubmitting} error={error} onSubmit={handleSubmit} onCancel={resetForm} />
-          </section>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {isLoading ? <tr><td colSpan={columns.length + 4} className="px-4 py-8 text-center text-sm text-slate-500">Loading rate and fee items...</td></tr>
+                : visibleCategoryItems.length === 0 ? <tr><td colSpan={columns.length + 4} className="p-0"><AdminEmptyState title="No items in this category" description="Add a rate or fee to publish the first item." action={<AdminButton type="button" onClick={beginCreate}>Add rate or fee</AdminButton>} /></td></tr>
+                : visibleCategoryItems.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50">
+                    <td className="px-2 py-3"><input type="checkbox" aria-label={`Select rate or fee ${item.itemName}`} checked={selectedIds.includes(item.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /></td>
+                    <td className="break-words px-2 py-3 text-sm text-slate-800">{item.section ? <span className="mr-2 text-xs font-semibold uppercase text-violet-700">{item.section} /</span> : null}<span className="font-medium">{item.itemName}</span><span className="ml-2 text-xs text-slate-400">Order {item.displayOrder}</span></td>
+                    {[item.price1, item.price2, item.price3].slice(0, columns.length).map((price, index) => <td key={index} className="px-2 py-3 text-right text-sm tabular-nums text-slate-700">{price || "—"}</td>)}
+                    <td className="px-2 py-3"><AdminBadge variant={item.isActive ? "success" : "neutral"}>{item.isActive ? "Published" : "Hidden"}</AdminBadge></td>
+                    <td className="px-2 py-3 text-right text-sm"><AdminButton type="button" variant="secondary" onClick={() => beginEdit(item)} className="text-xs">Edit</AdminButton>{isAdmin ? <button type="button" onClick={() => void handleDelete(item)} className="ml-2 rounded-lg border border-red-300 px-2.5 py-2 text-xs font-semibold text-red-800">Delete</button> : null}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
         </div>
-      ) : null}
+      </div>
+
+      <div className="space-y-3 xl:hidden">
+        {isLoading ? <p className="text-sm text-slate-500">Loading rate and fee items...</p>
+          : visibleCategoryItems.length === 0 ? <AdminEmptyState title="No items in this category" description="Add a rate or fee to publish the first item." action={<AdminButton type="button" onClick={beginCreate}>Add rate or fee</AdminButton>} />
+          : visibleCategoryItems.map((item) => (
+            <AdminCard key={item.id} className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div><p className="text-xs font-semibold uppercase text-violet-700">{item.section || "Other"}</p><p className="mt-1 font-semibold text-slate-900">{item.itemName}</p></div>
+                <AdminBadge variant={item.isActive ? "success" : "neutral"}>{item.isActive ? "Published" : "Hidden"}</AdminBadge>
+              </div>
+              <p className="mt-2 text-xs text-slate-500">Display order {item.displayOrder}</p>
+              <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">{columns.map((column, index) => <div key={column}><dt className="text-xs text-slate-500">{column}</dt><dd className="mt-0.5 font-medium text-slate-800">{[item.price1, item.price2, item.price3][index] || "—"}</dd></div>)}</dl>
+              <div className="mt-3 flex gap-2"><AdminButton type="button" variant="secondary" onClick={() => beginEdit(item)} className="text-xs">Edit</AdminButton>{isAdmin ? <button type="button" onClick={() => void handleDelete(item)} className="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-800">Delete</button> : null}</div>
+            </AdminCard>
+          ))}
+      </div>
+
+      <AdminModal open={isFormOpen} size="lg" closeOnOutsideClick={false} title={editingId ? "Edit rate or fee" : "Add rate or fee"} onClose={() => { if (!isSubmitting) resetForm(); }}>
+        <RateFeeForm form={form} setForm={setForm} columns={columns} isEditing={Boolean(editingId)} isSubmitting={isSubmitting} error={error} onSubmit={handleSubmit} onCancel={resetForm} />
+      </AdminModal>
+
       <p className="mt-4 text-sm text-slate-500">Editors can add, update, and hide items. Only Admin can permanently delete them.</p>
     </AdminShell>
   );
