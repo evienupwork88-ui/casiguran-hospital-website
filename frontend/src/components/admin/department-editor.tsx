@@ -91,6 +91,19 @@ export function DepartmentEditor<T extends DepartmentContent>({
     return () => { active = false; };
   }, [getContent, name]);
 
+  useEffect(() => {
+    if (!isPhotoModalOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !isUploading && !isUploadingChart && removingImage === null) setIsPhotoModalOpen(false);
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "";
+    };
+  }, [isPhotoModalOpen, isUploading, isUploadingChart, removingImage]);
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -252,7 +265,9 @@ export function DepartmentEditor<T extends DepartmentContent>({
         ) : null}
       </div>
 
-      <AdminModal open={isPhotoModalOpen && Boolean(content)} size="lg" closeOnOutsideClick={false} title={`Manage ${name} photos`} onClose={() => setIsPhotoModalOpen(false)}>
+      <AdminModal open={isPhotoModalOpen && Boolean(content)} size="lg" closeOnOutsideClick={false} title={`Manage ${name} photos`} onClose={() => {
+        if (!isUploading && !isUploadingChart && removingImage === null) setIsPhotoModalOpen(false);
+      }}>
         {content ? (
           <div>
             <section className="mb-6 rounded-xl border border-slate-200 p-4 sm:p-5">
