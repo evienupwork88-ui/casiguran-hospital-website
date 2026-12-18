@@ -139,9 +139,9 @@ export default function AdminFaqsPage() {
       <div className="hidden xl:block">
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full table-fixed text-left text-sm">
-            <colgroup><col style={{ width: "40px" }} /><col style={{ width: "58px" }} /><col style={{ width: "38%" }} /><col style={{ width: "12%" }} /><col style={{ width: "12%" }} /><col style={{ width: "13%" }} /><col /></colgroup>
+            <colgroup><col style={{ width: "40px" }} /><col style={{ width: "58px" }} /><col style={{ width: "32%" }} /><col style={{ width: "10%" }} /><col style={{ width: "10%" }} /><col style={{ width: "14%" }} /><col /></colgroup>
             <thead className="bg-violet-50 text-xs uppercase tracking-wide text-violet-900">
-              <tr><th className="px-2 py-3">Select</th><th className="px-2 py-3">Order</th><th className="px-2 py-3">Question</th><th className="px-2 py-3">Category</th><th className="px-2 py-3">Active</th><th className="px-2 py-3">Updated</th><th className="px-2 py-3">Actions</th></tr>
+              <tr><th className="px-2 py-3"><input type="checkbox" aria-label="Select all FAQs" checked={items.length > 0 && selectedIds.length === items.length} onChange={(event) => setSelectedIds(event.target.checked ? items.map((item) => item.id) : [])} /></th><th className="px-2 py-3">Order</th><th className="px-2 py-3">Question</th><th className="px-2 py-3">Category</th><th className="px-2 py-3">Active</th><th className="px-2 py-3">Updated</th><th className="px-2 py-3">Actions</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoading ? <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-500">Loading FAQs...</td></tr>
