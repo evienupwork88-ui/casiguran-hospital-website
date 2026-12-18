@@ -622,7 +622,7 @@ export function NewsUpdatesManager() {
     <AdminShell title="News and Updates">
       <div className="mb-5 flex items-center justify-between gap-4">
         <p className="max-w-3xl text-sm leading-6 text-slate-600">Manage news, announcements, and events from one place. Published events appear in the homepage calendar.</p>
-        <AdminButton type="button" onClick={beginCreate}>Add item</AdminButton>
+        <AdminButton type="button" onClick={beginCreate} className="whitespace-nowrap">Add item</AdminButton>
       </div>
 
         {selectedItems.length > 0 ? (

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AdminBadge, AdminButton, AdminCard, AdminModal, AdminEmptyState } from "@/components/admin/ui";
 import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
 import { useNotifications } from "@/components/providers/notification-provider";
 import { createTraining, deleteTraining, getAdminTrainings, updateTraining, type TrainingItem } from "@/lib/api/trainings";
@@ -22,6 +23,7 @@ export default function AdminTrainingsPage() {
   const [image, setImage] = useState<File | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
@@ -47,6 +49,7 @@ export default function AdminTrainingsPage() {
     setImage(null);
     setRemoveImage(false);
     setEditingId(null);
+    setIsFormOpen(false);
     setError("");
   }, []);
 
@@ -84,6 +87,7 @@ export default function AdminTrainingsPage() {
   }
 
   function beginEdit(item: TrainingItem) {
+    setIsFormOpen(true);
     setEditingId(item.id);
     setForm({
       title: item.title,
@@ -96,20 +100,18 @@ export default function AdminTrainingsPage() {
     setError("");
   }
 
+  function beginCreate() {
+    resetForm();
+    setIsFormOpen(true);
+  }
+
   useEffect(() => {
-    if (!editingId) return;
-
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !isSaving) resetForm();
-    }
-
+    if (!isFormOpen) return;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", closeOnEscape);
     return () => {
       document.body.style.overflow = "";
-      window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [editingId, isSaving, resetForm]);
+  }, [isFormOpen]);
 
   async function handleDelete(item: TrainingItem) {
     if (!window.confirm(`Delete "${item.title}"?`)) return;
@@ -124,7 +126,7 @@ export default function AdminTrainingsPage() {
   }
 
   const trainingForm = (
-    <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <form onSubmit={handleSubmit}>
         <div className="grid gap-5 md:grid-cols-2">
           <label className="block text-sm font-medium text-slate-700 md:col-span-2">
             Title
@@ -167,7 +169,7 @@ export default function AdminTrainingsPage() {
 
         {error ? <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
         <div className="mt-6 flex justify-end gap-3">
-          {editingId ? <button type="button" disabled={isSaving} onClick={resetForm} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">Cancel</button> : null}
+          <button type="button" disabled={isSaving} onClick={resetForm} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">Cancel</button>
           <button type="submit" disabled={isSaving} className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-violet-400">{isSaving ? "Saving..." : editingId ? "Update training" : "Save training"}</button>
         </div>
       </form>
@@ -176,9 +178,10 @@ export default function AdminTrainingsPage() {
 
   return (
     <AdminShell title="Trainings">
-      <p className="mb-6 text-slate-600">Publish training information with a description, optional image, and optional external link.</p>
-
-      {!editingId ? <div className="mb-8">{trainingForm}</div> : null}
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <p className="max-w-3xl text-sm leading-6 text-slate-600">Publish training information with a description, optional image, and optional external link.</p>
+        <AdminButton type="button" onClick={beginCreate} className="whitespace-nowrap">Add training</AdminButton>
+      </div>
 
       <div className="mb-3 flex items-center justify-between">
         <label className="flex items-center gap-2 text-sm text-slate-600">
@@ -194,47 +197,36 @@ export default function AdminTrainingsPage() {
         {isLoading ? (
           <div role="status" aria-busy="true" className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-600">Loading trainings...</div>
         ) : items.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">No training entries yet.</div>
+          <AdminEmptyState title="No training entries yet" description="Add a training to publish its information." action={<AdminButton type="button" onClick={beginCreate}>Add training</AdminButton>} />
         ) : items.map((item) => (
-          <article key={item.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
-            <input type="checkbox" aria-label={`Select training ${item.title}`} checked={selectedIds.includes(item.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} />
-            {item.imageUrl ? (
-              <div className="flex h-24 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 sm:w-36">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.imageUrl} alt="" className="max-h-full max-w-full object-contain" />
+          <AdminCard key={item.id} className="p-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <input type="checkbox" aria-label={`Select training ${item.title}`} checked={selectedIds.includes(item.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} />
+              {item.imageUrl ? (
+                <div className="flex h-24 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 sm:w-36">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.imageUrl} alt="" className="max-h-full max-w-full object-contain" />
+                </div>
+              ) : <div className="flex h-24 w-full items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400 sm:w-36">No image</div>}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-semibold text-slate-900">{item.title}</h2>
+                  <AdminBadge variant={item.status === "published" ? "success" : "neutral"}>{item.status}</AdminBadge>
+                </div>
+                <p className="mt-1 line-clamp-2 text-sm text-slate-600">{item.description}</p>
+                {item.externalUrl ? <p className="mt-1 break-all text-xs text-violet-700">{item.externalUrl}</p> : null}
               </div>
-            ) : null}
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-semibold text-slate-900">{item.title}</h2>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.status === "published" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>{item.status}</span>
+              <div className="flex shrink-0 gap-2">
+                <AdminButton type="button" variant="secondary" onClick={() => beginEdit(item)}>Edit</AdminButton>
+                <button type="button" onClick={() => void handleDelete(item)} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-800">Delete</button>
               </div>
-              <p className="mt-1 line-clamp-2 text-sm text-slate-600">{item.description}</p>
-              {item.externalUrl ? <p className="mt-1 truncate text-xs text-violet-700">{item.externalUrl}</p> : null}
             </div>
-            <div className="flex shrink-0 gap-2">
-              <button type="button" onClick={() => beginEdit(item)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Edit</button>
-              <button type="button" onClick={() => void handleDelete(item)} className="rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Delete</button>
-            </div>
-          </article>
+          </AdminCard>
         ))}
       </div>
-      {editingId ? (
-        <div
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-5"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isSaving) resetForm();
-          }}
-        >
-          <section role="dialog" aria-modal="true" aria-labelledby="edit-training-title" className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6">
-            <div className="mb-5 flex items-center justify-between gap-4">
-              <h2 id="edit-training-title" className="text-xl font-semibold text-slate-900">Edit training</h2>
-              <button type="button" onClick={resetForm} disabled={isSaving} aria-label="Close edit training modal" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-60">Close</button>
-            </div>
-            {trainingForm}
-          </section>
-        </div>
-      ) : null}
+      <AdminModal open={isFormOpen} size="lg" closeOnOutsideClick={false} title={editingId ? "Edit training" : "Add training"} onClose={() => { if (!isSaving) resetForm(); }}>
+        {trainingForm}
+      </AdminModal>
     </AdminShell>
   );
 }
