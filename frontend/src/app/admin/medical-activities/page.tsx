@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Plus, RefreshCw, ShieldAlert, Trash2, UserPlus } from "lucide-react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AdminBadge, AdminButton, AdminCard, AdminModal, AdminTable } from "@/components/admin/ui";
 import { canManageMedicalActivityData } from "@/lib/admin-permissions";
 import { ApiRequestError, getMe, logout, type AuthUser } from "@/lib/api/auth";
 import { useNotifications } from "@/components/providers/notification-provider";
@@ -343,10 +344,10 @@ export default function AdminMedicalActivitiesPage() {
   return (
     <AdminShell title="Medical Activities Management" user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut}>
       <div className="space-y-6">
-        <section className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-950">
-          <div className="flex items-start gap-3"><ShieldAlert size={20} className="mt-0.5 shrink-0" /><div>
+        <section className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm leading-5 text-red-950">
+          <div className="flex items-start gap-2.5"><ShieldAlert size={18} className="mt-0.5 shrink-0" /><div>
             <p className="font-bold">Confidential patient information</p>
-            <p>Only authorized Admin and Editor accounts can access these records. Do not copy patient details into public notes, change requests, or unrelated systems.</p>
+            <p>Authorized staff only. Do not copy patient details into notes, requests, or other systems.</p>
           </div></div>
         </section>
 
@@ -359,7 +360,7 @@ export default function AdminMedicalActivitiesPage() {
 
         {error ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p> : null}
 
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           {[
             ["Active activities", summary?.totalActiveActivities ?? 0],
             ["Total registrations", summary?.totalRegistrations ?? 0],
@@ -368,10 +369,10 @@ export default function AdminMedicalActivitiesPage() {
             ["Declined", summary?.declinedRegistrations ?? 0],
             ["Remaining slots", summary?.remainingSlots ?? 0],
           ].map(([label, count]) => (
-            <div key={label} className="rounded-2xl border border-violet-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-              <p className="mt-2 text-3xl font-semibold text-slate-900">{isLoading ? "—" : count}</p>
-            </div>
+            <AdminCard key={label} className="min-w-0 p-3">
+              <p className="text-[11px] font-semibold leading-4 text-slate-500">{label}</p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">{isLoading ? "—" : count}</p>
+            </AdminCard>
           ))}
         </section>
 
@@ -441,33 +442,42 @@ export default function AdminMedicalActivitiesPage() {
             </label>
           </div>
           <p className="mt-3 text-xs text-slate-500">Possible duplicates are a staff review warning only; matching names do not automatically reject a registration.</p>
-          <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[1150px] text-left text-sm">
-              <thead className="bg-violet-50 text-xs uppercase tracking-wide text-violet-950"><tr><th className="px-3 py-3">Patient</th><th className="px-3 py-3">Type / reference</th><th className="px-3 py-3">Activity</th><th className="px-3 py-3">Contact</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Attendance</th><th className="px-3 py-3">Actions</th></tr></thead>
+          <div className="mt-4 hidden md:block">
+            <AdminTable wrapperClassName="overflow-hidden" className="table-fixed">
+              <colgroup><col className="w-[17%]" /><col className="w-[14%]" /><col className="w-[15%]" /><col className="w-[13%]" /><col className="w-[12%]" /><col className="w-[16%]" /><col className="w-[13%]" /></colgroup>
+              <thead className="bg-violet-50 text-xs uppercase tracking-wide text-violet-950"><tr><th className="px-2 py-2.5">Patient</th><th className="px-2 py-2.5">Type / reference</th><th className="px-2 py-2.5">Activity</th><th className="px-2 py-2.5">Contact</th><th className="px-2 py-2.5">Status</th><th className="px-2 py-2.5">Attendance</th><th className="px-2 py-2.5">Actions</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
-                {isLoading ? <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-500">Loading patient registrations...</td></tr>
-                  : registrations.length === 0 ? <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-500">No registrations match these filters.</td></tr>
+                {isLoading ? <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-500">Loading patient registrations...</td></tr>
+                  : registrations.length === 0 ? <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-500">No registrations match these filters.</td></tr>
                     : registrations.map((registration) => (
                       <tr key={registration.id} className="align-top">
-                        <td className="px-3 py-3"><p className="font-semibold text-slate-900">{registration.fullName}{registration.possibleDuplicate ? <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Possible duplicate</span> : null}</p><p className="mt-1 text-xs text-slate-600">DOB {registration.dateOfBirth} · Age {registration.age} · {registration.sex.replaceAll("_", " ")}</p><p className="mt-1 max-w-xs whitespace-pre-wrap text-xs text-slate-600">{registration.address}</p>{registration.reason || registration.medicalConcern ? <p className="mt-1 max-w-xs text-xs text-slate-600">{[registration.reason, registration.medicalConcern].filter(Boolean).join(" · ")}</p> : null}</td>
-                        <td className="px-3 py-3"><p className="font-medium">{registration.participantType === "new_online" ? "New online" : "Hospital-managed follow-up"}</p><p className="mt-1 break-all font-mono text-xs text-slate-500">{registration.reference ?? "Internal record"}</p></td>
-                        <td className="px-3 py-3">{activities.find((activity) => activity.id === registration.activityId)?.title ?? "Activity"}</td>
-                        <td className="px-3 py-3"><p>{registration.contactNumber}</p>{registration.email ? <p className="mt-1 break-all text-xs text-slate-600">{registration.email} (consented)</p> : null}</td>
-                        <td className="px-3 py-3"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold">{registration.status.replaceAll("_", " ")}</span>{registration.declineReason ? <p className="mt-2 text-xs text-slate-600">{registration.declineReason.replaceAll("_", " ")}</p> : null}{registration.administrativeRemarks ? <p className="mt-1 text-xs text-slate-600">{registration.administrativeRemarks}</p> : null}</td>
-                        <td className="px-3 py-3">{registration.status === "approved" ? <div className="space-y-2"><select value={registration.attendanceStatus} onChange={(event) => void handleAttendance(registration, event.target.value as MedicalRegistration["attendanceStatus"], registration.queueNumber ? String(registration.queueNumber) : "")} className="rounded-lg border px-2 py-1.5 text-xs"><option value="not_marked">Not marked</option><option value="arrived">Arrived</option><option value="attended">Attended</option><option value="absent">Absent</option></select>{selectedActivity?.queueManagementEnabled ? <label className="block text-xs text-slate-500">Queue #<input type="number" min={1} value={registration.queueNumber ?? ""} onChange={(event) => void handleAttendance(registration, registration.attendanceStatus, event.target.value)} className="ml-1 w-20 rounded border px-2 py-1 text-slate-900" /></label> : null}</div> : <span className="text-xs text-slate-400">—</span>}</td>
-                        <td className="px-3 py-3"><div className="flex flex-wrap gap-1.5">{registration.status === "pending_verification" ? <><button type="button" onClick={() => void handleReview(registration, "approve")} className="rounded-md bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white">Accept</button><button type="button" onClick={() => { setDeclining(registration); setDeclineReason("other"); setDeclineRemarks(""); }} className="rounded-md border border-red-300 px-2.5 py-1.5 text-xs font-semibold text-red-800">Decline</button></> : null}{registration.status === "approved" ? <button type="button" onClick={() => void handleReview(registration, "cancel")} className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700">Cancel</button> : null}</div></td>
+                        <td className="break-words px-2 py-3"><p className="font-semibold text-slate-900">{registration.fullName}</p>{registration.possibleDuplicate ? <AdminBadge variant="warning" className="mt-1">Possible duplicate</AdminBadge> : null}<p className="mt-1 text-xs text-slate-600">DOB {registration.dateOfBirth} · Age {registration.age} · {registration.sex.replaceAll("_", " ")}</p></td>
+                        <td className="break-words px-2 py-3"><p className="font-medium">{registration.participantType === "new_online" ? "New online" : "Follow-up"}</p><p className="mt-1 break-all font-mono text-xs text-slate-500">{registration.reference ?? "Internal"}</p></td>
+                        <td className="break-words px-2 py-3">{activities.find((activity) => activity.id === registration.activityId)?.title ?? "Activity"}</td>
+                        <td className="break-words px-2 py-3"><p>{registration.contactNumber}</p>{registration.email ? <p className="mt-1 break-all text-xs text-slate-600">{registration.email}</p> : null}</td>
+                        <td className="break-words px-2 py-3"><AdminBadge variant={registration.status === "approved" ? "success" : registration.status === "declined" ? "danger" : "neutral"}>{registration.status.replaceAll("_", " ")}</AdminBadge>{registration.declineReason ? <p className="mt-1 text-xs text-slate-600">{registration.declineReason.replaceAll("_", " ")}</p> : null}</td>
+                        <td className="px-2 py-3">{registration.status === "approved" ? <div className="space-y-1.5"><select value={registration.attendanceStatus} onChange={(event) => void handleAttendance(registration, event.target.value as MedicalRegistration["attendanceStatus"], registration.queueNumber ? String(registration.queueNumber) : "")} className="w-full rounded-lg border px-1 py-1.5 text-xs"><option value="not_marked">Not marked</option><option value="arrived">Arrived</option><option value="attended">Attended</option><option value="absent">Absent</option></select>{selectedActivity?.queueManagementEnabled ? <label className="flex items-center gap-1 text-xs text-slate-500">Queue #<input type="number" min={1} value={registration.queueNumber ?? ""} onChange={(event) => void handleAttendance(registration, registration.attendanceStatus, event.target.value)} className="w-12 min-w-0 rounded border px-1 py-1 text-slate-900" /></label> : null}</div> : <span className="text-xs text-slate-400">—</span>}</td>
+                        <td className="px-2 py-3"><div className="flex flex-wrap gap-1">{registration.status === "pending_verification" ? <><AdminButton onClick={() => void handleReview(registration, "approve")} className="!min-h-8 !px-2 !py-1 text-xs">Accept</AdminButton><AdminButton variant="secondary" onClick={() => { setDeclining(registration); setDeclineReason("other"); setDeclineRemarks(""); }} className="!min-h-8 !px-2 !py-1 text-xs">Decline</AdminButton></> : null}{registration.status === "approved" ? <AdminButton variant="secondary" onClick={() => void handleReview(registration, "cancel")} className="!min-h-8 !px-2 !py-1 text-xs">Cancel</AdminButton> : null}</div></td>
                       </tr>
                     ))}
               </tbody>
-            </table>
+            </AdminTable>
+          </div>
+          <div className="mt-4 space-y-3 md:hidden">
+            {isLoading ? <p className="text-sm text-slate-500">Loading patient registrations...</p> : registrations.length === 0 ? <p className="text-sm text-slate-500">No registrations match these filters.</p> : registrations.map((registration) => (
+              <AdminCard key={registration.id} className="p-4">
+                <div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-slate-900">{registration.fullName}</p><p className="mt-1 text-xs text-slate-600">{registration.participantType === "new_online" ? "New online" : "Hospital follow-up"} · {registration.reference ?? "Internal"}</p></div><AdminBadge variant={registration.status === "approved" ? "success" : registration.status === "declined" ? "danger" : "neutral"}>{registration.status.replaceAll("_", " ")}</AdminBadge></div>
+                <dl className="mt-3 grid grid-cols-2 gap-2 text-xs"><div><dt className="text-slate-500">Activity</dt><dd className="mt-0.5 font-medium text-slate-800">{activities.find((activity) => activity.id === registration.activityId)?.title ?? "Activity"}</dd></div><div><dt className="text-slate-500">Contact</dt><dd className="mt-0.5 break-words text-slate-800">{registration.contactNumber}</dd></div></dl>
+                {registration.status === "approved" ? <label className="mt-3 block text-xs text-slate-600">Attendance<select value={registration.attendanceStatus} onChange={(event) => void handleAttendance(registration, event.target.value as MedicalRegistration["attendanceStatus"], registration.queueNumber ? String(registration.queueNumber) : "")} className="mt-1 block w-full rounded-lg border px-2 py-2"><option value="not_marked">Not marked</option><option value="arrived">Arrived</option><option value="attended">Attended</option><option value="absent">Absent</option></select></label> : null}
+                <div className="mt-3 flex flex-wrap gap-2">{registration.status === "pending_verification" ? <><AdminButton onClick={() => void handleReview(registration, "approve")} className="text-xs">Accept</AdminButton><AdminButton variant="secondary" onClick={() => { setDeclining(registration); setDeclineReason("other"); setDeclineRemarks(""); }} className="text-xs">Decline</AdminButton></> : null}{registration.status === "approved" ? <AdminButton variant="secondary" onClick={() => void handleReview(registration, "cancel")} className="text-xs">Cancel</AdminButton> : null}</div>
+              </AdminCard>
+            ))}
           </div>
         </section>
       </div>
 
-      {isActivityModalOpen ? (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsActivityModalOpen(false); }}>
-          <form onSubmit={(event) => void saveActivity(event)} className="max-h-[92vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3"><div><h2 className="text-xl font-bold">{editingActivity ? "Edit medical activity" : "Create medical activity"}</h2><p className="mt-1 text-sm text-slate-500">Publish only after details are confirmed.</p></div><button type="button" onClick={() => setIsActivityModalOpen(false)} className="rounded-lg border px-3 py-1.5 text-sm">Close</button></div>
+      <AdminModal open={isActivityModalOpen} size="lg" closeOnOutsideClick={false} title={editingActivity ? "Edit medical activity" : "Create medical activity"} description="Publish only after details are confirmed." onClose={() => setIsActivityModalOpen(false)}>
+          <form onSubmit={(event) => void saveActivity(event)} className="space-y-4">
             <label className="block text-sm font-semibold">Activity title<input required maxLength={200} value={activityForm.title} onChange={(event) => setActivityForm((current) => ({ ...current, title: event.target.value }))} className="mt-1 w-full rounded-lg border px-3 py-2.5 font-normal" /></label>
             <label className="block text-sm font-semibold">Description<textarea required maxLength={5000} rows={4} value={activityForm.description} onChange={(event) => setActivityForm((current) => ({ ...current, description: event.target.value }))} className="mt-1 w-full rounded-lg border px-3 py-2.5 font-normal" /></label>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -485,13 +495,10 @@ export default function AdminMedicalActivitiesPage() {
             </div>
             <div className="flex justify-end gap-2 border-t pt-4"><button type="button" onClick={() => setIsActivityModalOpen(false)} className="rounded-lg border px-4 py-2 text-sm font-semibold">Cancel</button><button type="submit" disabled={isSaving} className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{isSaving ? "Saving..." : "Save activity"}</button></div>
           </form>
-        </div>
-      ) : null}
+      </AdminModal>
 
-      {isFollowUpModalOpen && selectedActivity ? (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsFollowUpModalOpen(false); }}>
-          <form onSubmit={(event) => void handleAddFollowUp(event)} className="max-h-[92vh] w-full max-w-xl space-y-3 overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between"><div><h2 className="text-xl font-bold">Add follow-up patient</h2><p className="mt-1 text-sm text-slate-600">{selectedActivity.title}</p></div><button type="button" onClick={() => setIsFollowUpModalOpen(false)} className="rounded-lg border px-3 py-1.5 text-sm">Close</button></div>
+      <AdminModal open={isFollowUpModalOpen && Boolean(selectedActivity)} closeOnOutsideClick={false} title="Add follow-up patient" description={selectedActivity?.title} onClose={() => setIsFollowUpModalOpen(false)}>
+          <form onSubmit={(event) => void handleAddFollowUp(event)} className="space-y-3">
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">Use this only after checking existing hospital records. This internal record is not a new online registration.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm font-semibold">Last name<input required maxLength={100} autoComplete="family-name" value={patientForm.lastName} onChange={(event) => setPatientForm((current) => ({ ...current, lastName: event.target.value }))} className="mt-1 w-full rounded-lg border px-3 py-2 font-normal" /></label>
@@ -510,20 +517,15 @@ export default function AdminMedicalActivitiesPage() {
             <label className="block text-sm font-semibold">Reason / relevant concern (optional)<textarea maxLength={1000} value={patientForm.medicalConcern} onChange={(event) => setPatientForm((current) => ({ ...current, medicalConcern: event.target.value }))} className="mt-1 w-full rounded-lg border px-3 py-2 font-normal" /></label>
             <button type="submit" disabled={isSaving} className="rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{isSaving ? "Saving..." : "Add patient"}</button>
           </form>
-        </div>
-      ) : null}
+      </AdminModal>
 
-      {declining ? (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setDeclining(null); }}>
-          <form onSubmit={(event) => void handleDecline(event)} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 className="text-xl font-bold">Decline registration</h2>
-            <p className="text-sm text-slate-600">Patient: {declining.fullName}. Declining does not consume a slot.</p>
+      <AdminModal open={Boolean(declining)} closeOnOutsideClick={false} title="Decline registration" description={declining ? `Patient: ${declining.fullName}. Declining does not consume a slot.` : undefined} onClose={() => setDeclining(null)}>
+          <form onSubmit={(event) => void handleDecline(event)} className="space-y-4">
             <label className="block text-sm font-semibold">Reason<select required value={declineReason} onChange={(event) => setDeclineReason(event.target.value as typeof declineReason)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 font-normal">{declineReasons.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label className="block text-sm font-semibold">Additional administrative remarks (optional)<textarea maxLength={1000} value={declineRemarks} onChange={(event) => setDeclineRemarks(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2.5 font-normal" /></label>
             <div className="flex justify-end gap-2"><button type="button" onClick={() => setDeclining(null)} className="rounded-lg border px-4 py-2 text-sm">Cancel</button><button type="submit" disabled={isSaving} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{isSaving ? "Saving..." : "Decline"}</button></div>
           </form>
-        </div>
-      ) : null}
+      </AdminModal>
     </AdminShell>
   );
 }

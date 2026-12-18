@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AdminBadge } from "@/components/admin/ui";
 import {
   downloadAdminAuditLogsPdf,
   getAdminAuditLogs,
@@ -11,7 +12,7 @@ import {
   type AuditMonthlyStats,
 } from "@/lib/api/audit-logs";
 
-type AuditFilter = "all" | "login" | "edits" | "password_reset" | "access_denied";
+type AuditFilter = "all" | "login" | "edits" | "patient_records" | "password_reset" | "access_denied";
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -22,6 +23,12 @@ function eventLabel(eventType: AuditLogItem["eventType"]): string {
   if (eventType === "auth_event") return "Authentication";
   if (eventType === "access_denied") return "Access denied";
   return "Admin action";
+}
+
+function actionLabel(action: string): string | null {
+  if (action === "medical-activities.registrations.view") return "Viewed patient records";
+  if (action === "medical-activities.registrations.export") return "Exported patient records";
+  return null;
 }
 
 function currentManilaMonth(): string {
@@ -118,7 +125,9 @@ export default function AdminAuditLogsPage() {
       const matchesFilter =
         filter === "all" ||
         (filter === "login" && item.eventType === "auth_event" && item.action.startsWith("login")) ||
-        (filter === "edits" && item.eventType === "admin_action") ||
+        (filter === "edits" && item.eventType === "admin_action" && !item.action.startsWith("medical-activities.registrations.")) ||
+        (filter === "patient_records" && item.action === "medical-activities.registrations.view") ||
+        (filter === "patient_records" && item.action === "medical-activities.registrations.export") ||
         (filter === "password_reset" && item.eventType === "auth_event" && item.action.includes("password_reset")) ||
         (filter === "access_denied" && item.eventType === "access_denied");
       if (!matchesFilter) return false;
@@ -132,6 +141,7 @@ export default function AdminAuditLogsPage() {
         item.ipAddress,
         item.statusCode,
         item.eventType,
+        actionLabel(item.action) ?? "",
       ]
         .some((value) => String(value ?? "").toLowerCase().includes(query));
     });
@@ -191,6 +201,7 @@ export default function AdminAuditLogsPage() {
               <option value="all">Overall</option>
               <option value="login">Login</option>
               <option value="edits">Edits</option>
+              <option value="patient_records">Patient records</option>
               <option value="password_reset">Password reset</option>
               <option value="access_denied">Access denied</option>
             </select>
@@ -410,12 +421,17 @@ export default function AdminAuditLogsPage() {
                           <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatDate(item.occurredAt)}</td>
                           <td className="break-words px-4 py-3 text-slate-800">{item.actorEmail ?? "Unknown / unauthenticated"}</td>
                           <td className="px-4 py-3">
-                            <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                              item.eventType === "access_denied" ? "bg-red-100 text-red-800"
-                                : item.eventType === "auth_event" ? "bg-amber-100 text-amber-800"
-                                  : "bg-violet-100 text-violet-800"
-                            }`}>{eventLabel(item.eventType)}</span>
-                            <div className="mt-1 text-xs text-slate-500">{item.action}</div>
+                            {actionLabel(item.action) ? (
+                              <div>
+                                <p className="text-sm font-semibold text-slate-900">{actionLabel(item.action)}</p>
+                                <p className="mt-1 text-xs text-slate-500">{item.action}</p>
+                              </div>
+                            ) : (
+                              <div>
+                                <AdminBadge variant={item.eventType === "access_denied" ? "danger" : item.eventType === "auth_event" ? "warning" : "brand"}>{eventLabel(item.eventType)}</AdminBadge>
+                                <div className="mt-1 text-xs text-slate-500">{item.action}</div>
+                              </div>
+                            )}
                           </td>
                           <td className="break-words px-4 py-3">
                             <div className="font-medium text-slate-800">{item.method} <span className="break-all font-normal text-slate-600">{item.route}</span></div>

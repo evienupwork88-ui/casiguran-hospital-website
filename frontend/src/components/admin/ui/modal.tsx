@@ -10,9 +10,10 @@ type AdminModalProps = {
   onClose: () => void;
   children: ReactNode;
   closeOnOutsideClick?: boolean;
+  size?: "md" | "lg";
 };
 
-export function AdminModal({ open, title, description, onClose, children, closeOnOutsideClick = true }: AdminModalProps) {
+export function AdminModal({ open, title, description, onClose, children, closeOnOutsideClick = true, size = "md" }: AdminModalProps) {
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLElement>(null);
@@ -83,7 +84,7 @@ export function AdminModal({ open, title, description, onClose, children, closeO
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className="my-auto max-h-[min(90vh,48rem)] w-full max-w-xl overflow-y-auto rounded-2xl border border-violet-200 bg-white shadow-[0_24px_70px_rgba(25,16,63,0.3)]"
+        className={`my-auto max-h-[min(90vh,48rem)] w-full overflow-y-auto rounded-2xl border border-violet-200 bg-white shadow-[0_24px_70px_rgba(25,16,63,0.3)] ${size === "lg" ? "max-w-2xl" : "max-w-xl"}`}
       >
         <header className="flex items-start justify-between gap-4 border-b border-violet-100 px-5 py-4">
           <div>
