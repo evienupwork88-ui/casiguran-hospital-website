@@ -5,7 +5,7 @@ import { ImageAttributionFields } from "@/components/admin/image-attribution-fie
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
-import { AdminBadge, AdminButton, AdminCard, AdminModal, AdminPageHeader, AdminTable } from "@/components/admin/ui";
+import { AdminBadge, AdminButton, AdminCard, AdminModal, AdminTable } from "@/components/admin/ui";
 import {
   createAnnouncement,
   deleteAnnouncement,
@@ -620,12 +620,8 @@ export function NewsUpdatesManager() {
 
   return (
     <AdminShell title="News and Updates">
-      <div className="mb-6">
-        <p className="text-slate-600">Manage news, announcements, and events from one place. Published events appear in the homepage calendar.</p>
-      </div>
-
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <AdminPageHeader eyebrow="Content" title="News and Updates" description="Manage news, announcements, and events from one place." />
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <p className="max-w-3xl text-sm leading-6 text-slate-600">Manage news, announcements, and events from one place. Published events appear in the homepage calendar.</p>
         <AdminButton type="button" onClick={beginCreate}>Add item</AdminButton>
       </div>
 
@@ -637,6 +633,15 @@ export function NewsUpdatesManager() {
       ) : null}
       <div className="hidden xl:block">
         <AdminTable wrapperClassName="overflow-x-auto" className="table-fixed">
+          <colgroup>
+            <col style={{ width: "40px" }} />
+            <col style={{ width: "80px" }} />
+            <col style={{ width: "36%" }} />
+            <col style={{ width: "12%" }} />
+            <col style={{ width: "12%" }} />
+            <col style={{ width: "12%" }} />
+            <col />
+          </colgroup>
           <thead className="bg-slate-50">
             <tr>
               <th className="w-10 px-4 py-3">
@@ -685,7 +690,9 @@ export function NewsUpdatesManager() {
                     </>
                   ) : <span className="text-xs text-slate-400">None</span>}
                 </td>
-                <td className="px-5 py-4 text-sm font-medium text-slate-900">{item.item.title}</td>
+                <td className="px-5 py-4 text-sm font-medium text-slate-900">
+                  <p className="line-clamp-2 break-words">{item.item.title}</p>
+                </td>
                 <td className="px-5 py-4 text-sm text-slate-700">{item.type === "news" ? "News post" : item.type === "event" ? "Event" : item.item.priority === "urgent" ? "Urgent update" : "Update"}</td>
                 <td className="px-5 py-4 text-sm text-slate-700">
                   <AdminBadge variant={item.item.status === "published" ? "success" : "neutral"}>{item.item.status}</AdminBadge>
@@ -713,13 +720,21 @@ export function NewsUpdatesManager() {
                 </div>
                 <AdminBadge variant={item.item.status === "published" ? "success" : "neutral"}>{item.item.status}</AdminBadge>
               </div>
+            <div className="mt-3">
+              {item.item.coverImageUrl ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.item.coverImageUrl} alt={`${item.item.title} cover`} className="block h-20 w-28 rounded-lg object-cover" onError={(event) => { event.currentTarget.hidden = true; }} />
+                </>
+              ) : <p className="text-xs text-slate-400">No image</p>}
+            </div>
               <p className="mt-2 text-xs text-slate-600">{item.type === "news" ? "News post" : item.type === "event" ? "Event" : item.item.priority === "urgent" ? "Urgent update" : "Update"} · {formatDate(itemDate(item))}</p>
-              <div className="mt-3 flex gap-2"><AdminButton type="button" variant="secondary" onClick={() => beginEdit(item)} className="text-xs">Edit</AdminButton><AdminButton type="button" variant="ghost" onClick={() => void handleDelete(item)} className="text-xs text-red-700">Delete</AdminButton></div>
+            <div className="mt-3 flex gap-2"><AdminButton type="button" variant="secondary" onClick={() => beginEdit(item)} className="text-xs">Edit</AdminButton><button type="button" onClick={() => void handleDelete(item)} className="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-800">Delete</button></div>
             </AdminCard>
           ))}
       </div>
 
-      <AdminModal open={isFormOpen} size="lg" closeOnOutsideClick={false} title={editing ? `Edit ${editing.type === "news" ? "news post" : editing.type === "event" ? "event" : "update"}` : "Add item"} onClose={resetEditor}>
+      <AdminModal open={isFormOpen} size="lg" closeOnOutsideClick={false} title={editing ? `Edit ${editing.type === "news" ? "news post" : editing.type === "event" ? "event" : "update"}` : "Add item"} onClose={() => { if (!isSubmitting) resetEditor(); }}>
         {renderForm(editing ? "edit" : "create")}
       </AdminModal>
 
