@@ -5,6 +5,7 @@ import { ImageAttributionFields } from "@/components/admin/image-attribution-fie
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AdminBadge, AdminButton, AdminCard, AdminModal, AdminPageHeader, AdminTable } from "@/components/admin/ui";
 import {
   createAnnouncement,
   deleteAnnouncement,
@@ -344,6 +345,7 @@ export function NewsUpdatesManager() {
   const [createCoverImageFile, setCreateCoverImageFile] = useState<File | null>(null);
   const [editCoverImageFile, setEditCoverImageFile] = useState<File | null>(null);
   const [editing, setEditing] = useState<ManagedItem | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -377,6 +379,7 @@ export function NewsUpdatesManager() {
 
   function resetEditor() {
     setEditing(null);
+    setIsFormOpen(false);
     setNewsForm(emptyNewsForm);
     setAnnouncementForm(emptyAnnouncementForm);
     setEventForm(emptyEventForm);
@@ -387,6 +390,7 @@ export function NewsUpdatesManager() {
 
   function beginEdit(item: ManagedItem) {
     setEditing(item);
+    setIsFormOpen(true);
     setEditCoverImageFile(null);
     setContentType(item.type);
     if (item.type === "news") {
@@ -427,6 +431,12 @@ export function NewsUpdatesManager() {
       });
     }
     setError("");
+  }
+
+  function beginCreate() {
+    resetEditor();
+    setContentType("news");
+    setIsFormOpen(true);
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -544,7 +554,7 @@ export function NewsUpdatesManager() {
 
   function renderForm(mode: "create" | "edit") {
     return (
-      <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <form onSubmit={handleSubmit} className="space-y-5">
         {mode === "create" ? (
           <label className="mb-5 block max-w-sm text-sm font-medium text-slate-700">
             Type
@@ -597,11 +607,9 @@ export function NewsUpdatesManager() {
           <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
         ) : null}
         <div className="mt-6 flex justify-end gap-3">
-          {mode === "edit" ? (
-            <button type="button" onClick={resetEditor} disabled={isSubmitting} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
-              Cancel
-            </button>
-          ) : null}
+          <button type="button" onClick={resetEditor} disabled={isSubmitting} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+            Cancel
+          </button>
           <button type="submit" disabled={isSubmitting} className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-violet-400">
             {isSubmitting ? "Saving..." : mode === "edit" ? "Save changes" : "Publish / save"}
           </button>
@@ -616,8 +624,9 @@ export function NewsUpdatesManager() {
         <p className="text-slate-600">Manage news, announcements, and events from one place. Published events appear in the homepage calendar.</p>
       </div>
 
-      <div className="mb-8">
-        {renderForm("create")}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <AdminPageHeader eyebrow="Content" title="News and Updates" description="Manage news, announcements, and events from one place." />
+        <AdminButton type="button" onClick={beginCreate}>Add item</AdminButton>
       </div>
 
         {selectedItems.length > 0 ? (
@@ -626,8 +635,8 @@ export function NewsUpdatesManager() {
           <button type="button" onClick={() => void handleBulkDelete()} disabled={isDeleting} className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50">{isDeleting ? "Deleting..." : "Delete selected"}</button>
         </div>
       ) : null}
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="min-w-[840px] divide-y divide-slate-200">
+      <div className="hidden xl:block">
+        <AdminTable wrapperClassName="overflow-x-auto" className="table-fixed">
           <thead className="bg-slate-50">
             <tr>
               <th className="w-10 px-4 py-3">
@@ -679,7 +688,7 @@ export function NewsUpdatesManager() {
                 <td className="px-5 py-4 text-sm font-medium text-slate-900">{item.item.title}</td>
                 <td className="px-5 py-4 text-sm text-slate-700">{item.type === "news" ? "News post" : item.type === "event" ? "Event" : item.item.priority === "urgent" ? "Urgent update" : "Update"}</td>
                 <td className="px-5 py-4 text-sm text-slate-700">
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{item.item.status}</span>
+                  <AdminBadge variant={item.item.status === "published" ? "success" : "neutral"}>{item.item.status}</AdminBadge>
                 </td>
                 <td className="px-5 py-4 text-sm text-slate-700">{formatDate(itemDate(item))}</td>
                 <td className="px-5 py-4 text-right text-sm">
@@ -689,27 +698,30 @@ export function NewsUpdatesManager() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </AdminTable>
       </div>
 
-      {editing ? (
-        <div
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-5"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isSubmitting) resetEditor();
-          }}
-        >
-          <section role="dialog" aria-modal="true" aria-labelledby="edit-news-updates-title" className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6">
-            <div className="mb-5 flex items-center justify-between gap-4">
-              <h2 id="edit-news-updates-title" className="text-xl font-semibold text-slate-900">
-                Edit {editing.type === "news" ? "news post" : editing.type === "event" ? "event" : "update"}
-              </h2>
-              <button type="button" onClick={resetEditor} disabled={isSubmitting} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-60">Close</button>
-            </div>
-            {renderForm("edit")}
-          </section>
-        </div>
-      ) : null}
+      <div className="mt-4 space-y-3 xl:hidden">
+        {isLoading ? <p className="text-sm text-slate-500">Loading news and updates...</p>
+          : items.length === 0 ? <AdminCard className="text-center">No news, updates, or events yet.</AdminCard>
+          : items.map((item) => (
+            <AdminCard key={`${item.type}-${item.item.id}`} className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <input type="checkbox" aria-label={`Select ${item.item.title}`} checked={selectedItems.includes(`${item.type}:${item.item.id}`)} onChange={(event) => setSelectedItems((current) => event.target.checked ? [...current, `${item.type}:${item.item.id}`] : current.filter((id) => id !== `${item.type}:${item.item.id}`))} />
+                  <p className="mt-2 break-words font-semibold text-slate-900">{item.item.title}</p>
+                </div>
+                <AdminBadge variant={item.item.status === "published" ? "success" : "neutral"}>{item.item.status}</AdminBadge>
+              </div>
+              <p className="mt-2 text-xs text-slate-600">{item.type === "news" ? "News post" : item.type === "event" ? "Event" : item.item.priority === "urgent" ? "Urgent update" : "Update"} · {formatDate(itemDate(item))}</p>
+              <div className="mt-3 flex gap-2"><AdminButton type="button" variant="secondary" onClick={() => beginEdit(item)} className="text-xs">Edit</AdminButton><AdminButton type="button" variant="ghost" onClick={() => void handleDelete(item)} className="text-xs text-red-700">Delete</AdminButton></div>
+            </AdminCard>
+          ))}
+      </div>
+
+      <AdminModal open={isFormOpen} size="lg" closeOnOutsideClick={false} title={editing ? `Edit ${editing.type === "news" ? "news post" : editing.type === "event" ? "event" : "update"}` : "Add item"} onClose={resetEditor}>
+        {renderForm(editing ? "edit" : "create")}
+      </AdminModal>
 
       <div className="mt-6">
         <Link href="/admin/content" className="text-sm font-medium text-violet-700 hover:text-violet-800">← Back to content overview</Link>
