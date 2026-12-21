@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AdminModal } from "@/components/admin/ui";
 import { CitizensCharterSlideshowManager } from "@/components/admin/citizens-charter-slideshow-manager";
 import { CreateDocumentForm, EditDocumentForm, UploadProgress, type DocumentFormState } from "@/components/admin/documents/document-editor-forms";
 import { DocumentsList, DOCUMENT_CATEGORY_LABELS } from "@/components/admin/documents/documents-list";
@@ -51,8 +52,10 @@ export default function AdminDocumentsPage() {
   const [editPreviewUrl, setEditPreviewUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [formError, setFormError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [isCreateDirty, setIsCreateDirty] = useState(false);
   const [isEditDirty, setIsEditDirty] = useState(false);
   const [restoredDraft, setRestoredDraft] = useState(false);
@@ -82,17 +85,25 @@ export default function AdminDocumentsPage() {
 
   const closeEdit = useCallback(() => {
     setEditingId(null);
+    setIsFormOpen(false);
     setEditFile(null);
     if (editFileInputRef.current) editFileInputRef.current.value = "";
     setIsEditDirty(false);
-    setError("");
+    setFormError("");
   }, [setEditFile]);
 
-  // Close/Cancel/Escape: magtanong muna kapag may unsaved na binago sa edit modal
-  const requestCloseEdit = useCallback(() => {
-    if (isEditDirty && !window.confirm("Discard your unsaved changes?")) return;
-    closeEdit();
-  }, [isEditDirty, closeEdit]);
+  const requestCloseForm = useCallback(() => {
+    if (isSubmitting) return;
+    if (editingId) {
+      if (isEditDirty && !window.confirm("Discard your unsaved changes?")) return;
+      closeEdit();
+      return;
+    }
+
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setFormError("");
+    setIsFormOpen(false);
+  }, [isSubmitting, editingId, isEditDirty, closeEdit]);
 
   async function loadItems() {
     try {
@@ -100,7 +111,7 @@ export default function AdminDocumentsPage() {
       setItems(data);
       setSelectedIds([]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load documents.");
+      setLoadError(err instanceof Error ? err.message : "Unable to load documents.");
     } finally {
       setIsLoading(false);
     }
@@ -130,6 +141,15 @@ export default function AdminDocumentsPage() {
     if (!isCreateDirty) return;
     window.localStorage.setItem(localDraftKey, JSON.stringify(form));
   }, [form, isCreateDirty]);
+
+  useEffect(() => {
+    if (!isFormOpen && !pendingNavigation) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isFormOpen, pendingNavigation]);
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;
@@ -167,20 +187,6 @@ export default function AdminDocumentsPage() {
     return () => browserNavigation.removeEventListener("navigate", handleNavigate);
   }, []);
 
-  // Escape closes the top-most dialog
-  useEffect(() => {
-    if (!editingId && !pendingNavigation) return;
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape" || isSubmitting) return;
-      if (pendingNavigation) setPendingNavigation(null);
-      else requestCloseEdit();
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [editingId, pendingNavigation, isSubmitting, requestCloseEdit]);
-
   // Revoke any leftover blob URL on unmount
   useEffect(() => {
     return () => {
@@ -190,16 +196,16 @@ export default function AdminDocumentsPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
+    setFormError("");
 
     if (!selectedFile) {
-      setError("Please choose a document file.");
+      setFormError("Please choose a document file.");
       return;
     }
 
     const fileError = validateFile(selectedFile, form.category);
     if (fileError) {
-      setError(fileError);
+      setFormError(fileError);
       return;
     }
 
@@ -219,12 +225,13 @@ export default function AdminDocumentsPage() {
       setSelectedFile(null);
       setIsCreateDirty(false);
       setRestoredDraft(false);
+      setIsFormOpen(false);
       window.localStorage.removeItem(localDraftKey);
       if (fileInputRef.current) fileInputRef.current.value = "";
       await loadItems();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unable to save document.";
-      setError(message);
+      setFormError(message);
       showError(message, "Unable to save document");
     } finally {
       setUploadProgress(null);
@@ -267,6 +274,7 @@ export default function AdminDocumentsPage() {
     }
 
     setEditingId(null);
+    setIsFormOpen(false);
     setEditFile(null);
     if (editFileInputRef.current) editFileInputRef.current.value = "";
     setIsEditDirty(false);
@@ -286,14 +294,14 @@ export default function AdminDocumentsPage() {
         : "";
     if (!window.confirm(confirmMessage + publicNote)) return;
 
-    setError("");
+    setFormError("");
     setIsSubmitting(true);
 
     try {
       await saveEdit();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unable to update document.";
-      setError(message);
+      setFormError(message);
       showError(message, "Unable to update document");
     } finally {
       setUploadProgress(null);
@@ -303,11 +311,22 @@ export default function AdminDocumentsPage() {
 
   function beginEdit(item: DocumentItem) {
     setEditingId(item.id);
+    setIsFormOpen(true);
     setEditForm({ title: item.title, description: item.description ?? "", category: item.category, status: item.status });
     setEditFile(null);
     if (editFileInputRef.current) editFileInputRef.current.value = "";
     setIsEditDirty(false);
-    setError("");
+    setFormError("");
+  }
+
+  function beginCreate() {
+    if (!isCreateDirty && !restoredDraft) {
+      setForm(emptyForm);
+      setSelectedFile(null);
+    }
+    setEditingId(null);
+    setFormError("");
+    setIsFormOpen(true);
   }
 
   function requestNavigation(href: string) {
@@ -405,10 +424,12 @@ export default function AdminDocumentsPage() {
 
   return (
     <AdminShell title="Documents" onNavigationAttempt={requestNavigation}>
-      <div className="mb-6 flex items-center justify-between">
-        <p className="text-slate-600">
-          Manage public documents, reports, policies, the Citizen&apos;s Charter, the organizational chart, Patient Rights, and the Hospital Development Plan.
-        </p>
+      {loadError ? <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{loadError}</div> : null}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <p className="text-sm leading-6 text-slate-600">Manage public documents, reports, policies, and key hospital resources.</p>
+        <button type="button" onClick={beginCreate} className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-800">
+          {restoredDraft || isCreateDirty ? "Continue draft" : "Add document"}
+        </button>
       </div>
 
       <section className="mb-8 flex flex-col gap-4 rounded-2xl border border-violet-200 bg-violet-50/70 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -422,35 +443,6 @@ export default function AdminDocumentsPage() {
       </section>
 
       <CitizensCharterSlideshowManager />
-
-      {restoredDraft ? (
-        <div role="status" className="mb-5 border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Your unfinished form was restored. Please select its file again; browsers do not retain file selections.
-        </div>
-      ) : null}
-
-      <CreateDocumentForm
-        form={form}
-        selectedFile={selectedFile}
-        fileInputRef={fileInputRef}
-        isSubmitting={isSubmitting}
-        error={error && !editingId ? error : ""}
-        uploadProgress={uploadProgress?.target === "create" ? uploadProgress.percentage : undefined}
-        defaultTitle={defaultTitleForCategory(form.category)}
-        onChange={(updates) => {
-          setForm((current) => ({ ...current, ...updates }));
-          setIsCreateDirty(true);
-        }}
-        onFileSelect={(file) => {
-          setSelectedFile(file);
-          if (file?.name.toLowerCase().endsWith(".svg")) {
-            setForm((current) => ({ ...current, category: "org_chart" }));
-          }
-          setIsCreateDirty(true);
-          setRestoredDraft(false);
-        }}
-        onSubmit={handleSubmit}
-      />
 
       <CmsSpreadsheetImport resource="documents" onImported={loadItems} />
       <div className="mb-3 flex items-center justify-between">
@@ -488,40 +480,81 @@ export default function AdminDocumentsPage() {
         </Link>
       </div>
 
-      {editingId ? (
-        <EditDocumentForm
-          editingDocument={editingDocument}
-          form={editForm}
-          selectedFile={editSelectedFile}
-          previewUrl={editPreviewUrl}
-          currentFileName={currentFileName}
-          currentFileUrl={currentFileUrl}
-          fileInputRef={editFileInputRef}
-          isSubmitting={isSubmitting}
-          error={error}
-          uploadProgress={uploadProgress?.target === "edit" ? uploadProgress.percentage : undefined}
-          defaultTitle={defaultTitleForCategory(editForm.category)}
-          onChange={(updates) => {
-            setEditForm((current) => ({ ...current, ...updates }));
-            setIsEditDirty(true);
-          }}
-          onFileSelect={(file) => {
-            setEditFile(file);
-            if (file?.name.toLowerCase().endsWith(".svg")) {
-              setEditForm((current) => ({ ...current, category: "org_chart" }));
-            }
-            setIsEditDirty(true);
-          }}
-          onSubmit={handleEditSubmit}
-          onClose={requestCloseEdit}
-        />
-      ) : null}
+      <AdminModal
+        open={isFormOpen && !pendingNavigation}
+        size="lg"
+        closeOnOutsideClick={false}
+        title={editingId ? "Edit document" : "Add document"}
+        onClose={requestCloseForm}
+      >
+        {!editingId && restoredDraft ? (
+          <div role="status" className="mb-5 border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Your unfinished form was restored. Please select its file again; browsers do not retain file selections.
+          </div>
+        ) : null}
+        {editingId ? (
+          <EditDocumentForm
+            editingDocument={editingDocument}
+            form={editForm}
+            selectedFile={editSelectedFile}
+            previewUrl={editPreviewUrl}
+            currentFileName={currentFileName}
+            currentFileUrl={currentFileUrl}
+            fileInputRef={editFileInputRef}
+            isSubmitting={isSubmitting}
+            error={formError}
+            uploadProgress={uploadProgress?.target === "edit" ? uploadProgress.percentage : undefined}
+            defaultTitle={defaultTitleForCategory(editForm.category)}
+            onChange={(updates) => {
+              setEditForm((current) => ({ ...current, ...updates }));
+              setIsEditDirty(true);
+            }}
+            onFileSelect={(file) => {
+              setEditFile(file);
+              if (file?.name.toLowerCase().endsWith(".svg")) {
+                setEditForm((current) => ({ ...current, category: "org_chart" }));
+              }
+              setIsEditDirty(true);
+            }}
+            onSubmit={handleEditSubmit}
+            onClose={requestCloseForm}
+          />
+        ) : (
+          <CreateDocumentForm
+            form={form}
+            selectedFile={selectedFile}
+            fileInputRef={fileInputRef}
+            isSubmitting={isSubmitting}
+            error={formError}
+            uploadProgress={uploadProgress?.target === "create" ? uploadProgress.percentage : undefined}
+            defaultTitle={defaultTitleForCategory(form.category)}
+            onChange={(updates) => {
+              setForm((current) => ({ ...current, ...updates }));
+              setIsCreateDirty(true);
+            }}
+            onFileSelect={(file) => {
+              setSelectedFile(file);
+              if (file?.name.toLowerCase().endsWith(".svg")) {
+                setForm((current) => ({ ...current, category: "org_chart" }));
+              }
+              setIsCreateDirty(true);
+              setRestoredDraft(false);
+            }}
+            onSubmit={handleSubmit}
+          />
+        )}
+      </AdminModal>
 
-      {pendingNavigation ? (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/55 p-4" role="presentation">
-          <section role="dialog" aria-modal="true" aria-labelledby="save-draft-title" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+      <AdminModal
+        open={Boolean(pendingNavigation)}
+        size="md"
+        closeOnOutsideClick={false}
+        title="Save before leaving?"
+        onClose={() => {
+          if (!isSubmitting) setPendingNavigation(null);
+        }}
+      >
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-700">Unsaved changes</p>
-            <h2 id="save-draft-title" className="mt-2 text-xl font-semibold text-slate-950">Save before leaving?</h2>
             <p className="mt-3 text-sm leading-6 text-slate-600">{leaveMessage}</p>
             {uploadProgress?.target === "navigation" ? <div className="mt-4"><UploadProgress percentage={uploadProgress.percentage} /></div> : null}
             {navigationError ? <div role="alert" className="mt-4 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{navigationError}</div> : null}
@@ -529,10 +562,8 @@ export default function AdminDocumentsPage() {
               <button type="button" disabled={isSubmitting} onClick={() => setPendingNavigation(null)} className="border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Stay</button>
               <button type="button" disabled={isSubmitting} onClick={discardAndNavigate} className="border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Discard</button>
               <button type="button" disabled={isSubmitting} onClick={saveDraftAndNavigate} className="bg-violet-700 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60">{isSubmitting ? "Saving..." : isEditDirty && editingId ? "Save changes & leave" : "Save draft & leave"}</button>
-            </div>
-          </section>
-        </div>
-      ) : null}
+          </div>
+      </AdminModal>
     </AdminShell>
   );
 }

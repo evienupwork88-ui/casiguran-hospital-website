@@ -107,7 +107,7 @@ export function CreateDocumentForm({
   onSubmit: FormEventHandler<HTMLFormElement>;
 }) {
   return (
-    <form onSubmit={onSubmit} className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <form onSubmit={onSubmit} className="space-y-5">
       <div className="grid gap-5 md:grid-cols-2">
         <label className="block text-sm font-medium text-slate-700 md:col-span-2">
           Title
@@ -164,8 +164,9 @@ export function CreateDocumentForm({
             accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.svg,application/pdf,image/png,image/jpeg,image/webp,image/svg+xml"
             onChange={(event) => onFileSelect(event.target.files?.[0] ?? null)}
             className="mt-2 block w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-full file:border-0 file:bg-violet-700 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
-            required
+            required={!selectedFile}
           />
+          {selectedFile ? <span className="mt-1 block text-sm text-violet-700">Selected: {selectedFile.name}</span> : null}
           <span className="mt-1 block text-xs font-normal text-slate-500">
             {form.category === "org_chart"
               ? "Org chart images, including SVG: maximum 25MB. SVG is sanitized on upload and stays sharp when enlarged. Org chart PDFs and other documents: maximum 15MB."
@@ -240,16 +241,7 @@ export function EditDocumentForm({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4" role="presentation">
-      <section role="dialog" aria-modal="true" aria-labelledby="edit-document-title" className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-        <div className="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-700">Document details</p>
-            <h2 id="edit-document-title" className="mt-2 text-2xl font-semibold text-slate-950">Edit document</h2>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-xl leading-none text-slate-500 hover:bg-slate-50">&times;</button>
-        </div>
-        <form onSubmit={onSubmit} className="space-y-5">
+    <form onSubmit={onSubmit} className="space-y-5">
           <label className="block text-sm font-medium text-slate-700">
             Title
             <input maxLength={200} value={form.title} placeholder={`Optional — defaults to ${defaultTitle}`} onChange={(event) => onChange({ title: event.target.value })} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900" />
@@ -343,8 +335,6 @@ export function EditDocumentForm({
             <button type="button" disabled={isSubmitting} onClick={onClose} className="border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">Cancel</button>
             <button type="submit" disabled={isSubmitting} className="bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60">{isSubmitting ? "Saving..." : "Save changes"}</button>
           </div>
-        </form>
-      </section>
-    </div>
+    </form>
   );
 }
