@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
-import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
 import { CitizensCharterSlideshowManager } from "@/components/admin/citizens-charter-slideshow-manager";
+import { CreateDocumentForm, EditDocumentForm, UploadProgress, type DocumentFormState } from "@/components/admin/documents/document-editor-forms";
+import { DocumentsList, DOCUMENT_CATEGORY_LABELS } from "@/components/admin/documents/documents-list";
 import { deleteDocument, getAdminDocuments, type DocumentItem, updateDocument, uploadDocument } from "@/lib/api/documents";
 import { useNotifications } from "@/components/providers/notification-provider";
 import { appendImageAttributions } from "@/lib/image-attribution";
@@ -20,43 +21,11 @@ const emptyForm = {
 
 const localDraftKey = "cdh-admin-documents-draft";
 
-const CATEGORY_LABELS: Record<string, string> = {
-  report: "Report",
-  policy: "Policy",
-  citizens_charter: "Citizen's Charter",
-  org_chart: "Org Chart",
-  development_plan: "Hospital Development Plan",
-  patient_rights: "Patient Rights",
-  other: "Other",
-};
-
 function defaultTitleForCategory(category: DocumentItem["category"]) {
-  return CATEGORY_LABELS[category] ?? "Document";
+  return DOCUMENT_CATEGORY_LABELS[category] ?? "Document";
 }
-
-const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "gif", "svg"];
 
 type UploadTarget = "create" | "edit" | "navigation";
-
-function UploadProgress({ percentage }: { percentage: number | null }) {
-  return (
-    <div className="rounded-lg border border-violet-100 bg-violet-50 px-3 py-2" aria-live="polite">
-      <p className="text-sm font-medium text-violet-900">
-        {percentage === 100
-          ? "Upload sent. Waiting for the server to finish saving..."
-          : percentage === null
-            ? "Uploading file..."
-            : `Uploading file: ${percentage}%`}
-      </p>
-      <progress
-        max={100}
-        value={percentage ?? undefined}
-        aria-label="File upload progress"
-        className="mt-2 h-2 w-full accent-violet-700"
-      />
-    </div>
-  );
-}
 
 function validateFile(file: File, category: DocumentItem["category"]): string | null {
   const extension = file.name.toLowerCase().split(".").pop();
@@ -67,56 +36,6 @@ function validateFile(file: File, category: DocumentItem["category"]): string | 
   return null;
 }
 
-function getFileKind(extension?: string | null, mimeType?: string | null): "pdf" | "image" | "other" {
-  const ext = (extension ?? "").toLowerCase().replace(".", "");
-  const mime = (mimeType ?? "").toLowerCase();
-  if (ext === "pdf" || mime.includes("pdf")) return "pdf";
-  if (IMAGE_EXTENSIONS.includes(ext) || mime.startsWith("image/")) return "image";
-  return "other";
-}
-
-function FilePreview({
-  url,
-  name,
-  extension,
-  mimeType,
-}: {
-  url?: string | null;
-  name: string;
-  extension?: string | null;
-  mimeType?: string | null;
-}) {
-  const kind = getFileKind(extension, mimeType);
-
-  if (!url) {
-    return (
-      <div className="flex h-full items-center justify-center p-6 text-center text-sm text-slate-500">
-        No preview available for this file.
-      </div>
-    );
-  }
-
-  if (kind === "pdf") {
-    return <iframe key={url} src={url} title={`Preview of ${name}`} className="h-full w-full border-0" />;
-  }
-
-  if (kind === "image") {
-    return (
-      <div className="flex h-full items-center justify-center overflow-auto p-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={url} alt={name} className="max-h-full max-w-full object-contain" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-1 p-6 text-center">
-      <p className="text-sm font-semibold text-slate-900">Preview not available for this file type</p>
-      <p className="text-xs text-slate-500">Word, Excel, and PowerPoint files can&apos;t be previewed in the browser.</p>
-    </div>
-  );
-}
-
 export default function AdminDocumentsPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -124,8 +43,8 @@ export default function AdminDocumentsPage() {
   const editPreviewUrlRef = useRef<string | null>(null);
   const [items, setItems] = useState<DocumentItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [form, setForm] = useState(emptyForm);
-  const [editForm, setEditForm] = useState(emptyForm);
+  const [form, setForm] = useState<DocumentFormState>(emptyForm);
+  const [editForm, setEditForm] = useState<DocumentFormState>(emptyForm);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [editSelectedFile, setEditSelectedFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState<{ target: UploadTarget; percentage: number | null } | null>(null);
@@ -510,122 +429,28 @@ export default function AdminDocumentsPage() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="grid gap-5 md:grid-cols-2">
-          <label className="block text-sm font-medium text-slate-700 md:col-span-2">
-            Title
-            <input
-              list="document-title-suggestions"
-              maxLength={200}
-              value={form.title}
-              placeholder={`Optional — defaults to ${defaultTitleForCategory(form.category)}`}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, title: event.target.value }));
-                setIsCreateDirty(true);
-              }}
-              className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white"
-            />
-            <datalist id="document-title-suggestions">
-              <option value="Hospital Development Plan" />
-            </datalist>
-          </label>
-
-          <label className="block text-sm font-medium text-slate-700">
-            Category
-            <select
-              value={form.category}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, category: event.target.value as DocumentItem["category"] }));
-                setIsCreateDirty(true);
-              }}
-              className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white"
-            >
-              <option value="report">Report</option>
-              <option value="policy">Policy</option>
-              <option value="citizens_charter">Citizen&apos;s Charter</option>
-              <option value="org_chart">Org chart</option>
-              <option value="development_plan">Hospital Development Plan</option>
-              <option value="patient_rights">Patient Rights</option>
-              <option value="other">Other</option>
-            </select>
-          </label>
-
-          <label className="block text-sm font-medium text-slate-700">
-            Status
-            <select
-              value={form.status}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, status: event.target.value as "draft" | "published" }));
-                setIsCreateDirty(true);
-              }}
-              className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white"
-            >
-              <option value="draft">Draft</option>
-              <option value="published">Published</option>
-            </select>
-            <span className="mt-1 block text-xs font-normal text-slate-500">
-              Drafts stay in the admin console. Published documents appear on the public website.
-            </span>
-          </label>
-
-          <label className="block text-sm font-medium text-slate-700 md:col-span-2">
-            File
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.svg,application/pdf,image/png,image/jpeg,image/webp,image/svg+xml"
-              onChange={(event) => {
-                const file = event.target.files?.[0] ?? null;
-                setSelectedFile(file);
-                if (file?.name.toLowerCase().endsWith(".svg")) {
-                  setForm((current) => ({ ...current, category: "org_chart" }));
-                }
-                setIsCreateDirty(true);
-                setRestoredDraft(false);
-              }}
-              className="mt-2 block w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-full file:border-0 file:bg-violet-700 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
-              required
-            />
-            <span className="mt-1 block text-xs font-normal text-slate-500">
-              {form.category === "org_chart"
-                ? "Org chart images, including SVG: maximum 25MB. SVG is sanitized on upload and stays sharp when enlarged. Org chart PDFs and other documents: maximum 15MB."
-                : "Images: maximum 5MB. Documents: maximum 15MB. SVG files are available for Org chart and set that category automatically."}
-            </span>
-          </label>
-          <ImageAttributionFields files={selectedFile?.type.startsWith("image/") ? [selectedFile] : []} />
-
-          {uploadProgress?.target === "create" ? <UploadProgress percentage={uploadProgress.percentage} /> : null}
-
-          <label className="block text-sm font-medium text-slate-700 md:col-span-2">
-            Description
-            <textarea
-              maxLength={5000}
-              value={form.description}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, description: event.target.value }));
-                setIsCreateDirty(true);
-              }}
-              className="mt-2 min-h-24 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white"
-            />
-          </label>
-        </div>
-
-        {error && !editingId ? (
-          <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </div>
-        ) : null}
-
-        <div className="mt-6 flex justify-end">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-violet-400"
-          >
-            {isSubmitting ? "Saving..." : form.status === "published" ? "Publish document" : "Save as draft"}
-          </button>
-        </div>
-      </form>
+      <CreateDocumentForm
+        form={form}
+        selectedFile={selectedFile}
+        fileInputRef={fileInputRef}
+        isSubmitting={isSubmitting}
+        error={error && !editingId ? error : ""}
+        uploadProgress={uploadProgress?.target === "create" ? uploadProgress.percentage : undefined}
+        defaultTitle={defaultTitleForCategory(form.category)}
+        onChange={(updates) => {
+          setForm((current) => ({ ...current, ...updates }));
+          setIsCreateDirty(true);
+        }}
+        onFileSelect={(file) => {
+          setSelectedFile(file);
+          if (file?.name.toLowerCase().endsWith(".svg")) {
+            setForm((current) => ({ ...current, category: "org_chart" }));
+          }
+          setIsCreateDirty(true);
+          setRestoredDraft(false);
+        }}
+        onSubmit={handleSubmit}
+      />
 
       <CmsSpreadsheetImport resource="documents" onImported={loadItems} />
       <div className="mb-3 flex items-center justify-between">
@@ -641,50 +466,15 @@ export default function AdminDocumentsPage() {
           await loadItems();
         }} />
       </div>
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="min-w-[720px] divide-y divide-slate-200">
-          <thead className="bg-slate-50">
-            <tr>
-              <th className="w-10 px-4 py-3"><input type="checkbox" aria-label="Select all documents" checked={items.length > 0 && selectedIds.length === items.length} onChange={(event) => setSelectedIds(event.target.checked ? items.map((item) => item.id) : [])} /></th>
-              <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Title</th>
-              <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Category</th>
-              <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Status</th>
-              <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200">
-            {isLoading ? (
-              <tr>
-                <td colSpan={5} className="px-5 py-8 text-center text-sm text-slate-500">Loading documents...</td>
-              </tr>
-            ) : items.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-5 py-8 text-center text-sm text-slate-500">No documents yet.</td>
-              </tr>
-            ) : (
-              items.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-4"><input type="checkbox" aria-label={`Select document ${item.title}`} checked={selectedIds.includes(item.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /></td>
-                  <td className="px-5 py-4 text-sm font-medium text-slate-900">
-                    <span>{item.title}</span>
-                    <code className="mt-1 block max-w-xs break-all text-xs font-normal text-slate-500">{item.filePath}</code>
-                  </td>
-                  <td className="px-5 py-4 text-sm text-slate-700">{CATEGORY_LABELS[item.category] ?? item.category}</td>
-                  <td className="px-5 py-4 text-sm text-slate-700">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                      {item.status}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4 text-right text-sm">
-                    <button type="button" onClick={() => beginEdit(item)} className="font-semibold text-violet-700 hover:text-violet-900">Edit</button>
-                    <button type="button" onClick={() => handleDelete(item)} className="ml-4 font-semibold text-red-700 hover:text-red-900">Delete</button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <DocumentsList
+        items={items}
+        isLoading={isLoading}
+        selectedIds={selectedIds}
+        onSelectAll={(checked) => setSelectedIds(checked ? items.map((item) => item.id) : [])}
+        onToggleSelection={(id, checked) => setSelectedIds((current) => checked ? [...current, id] : current.filter((selectedId) => selectedId !== id))}
+        onEdit={beginEdit}
+        onDelete={handleDelete}
+      />
 
       <div className="mt-6">
         <Link
@@ -699,131 +489,32 @@ export default function AdminDocumentsPage() {
       </div>
 
       {editingId ? (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4" role="presentation">
-          <section role="dialog" aria-modal="true" aria-labelledby="edit-document-title" className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-700">Document details</p>
-                <h2 id="edit-document-title" className="mt-2 text-2xl font-semibold text-slate-950">Edit document</h2>
-              </div>
-              <button type="button" onClick={requestCloseEdit} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-xl leading-none text-slate-500 hover:bg-slate-50">&times;</button>
-            </div>
-            <form onSubmit={handleEditSubmit} className="space-y-5">
-              <label className="block text-sm font-medium text-slate-700">
-                Title
-                <input maxLength={200} value={editForm.title} placeholder={`Optional — defaults to ${defaultTitleForCategory(editForm.category)}`} onChange={(event) => {
-                  setEditForm((current) => ({ ...current, title: event.target.value }));
-                  setIsEditDirty(true);
-                }} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900" />
-              </label>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <label className="block text-sm font-medium text-slate-700">
-                  Category
-                  <select value={editForm.category} onChange={(event) => {
-                    setEditForm((current) => ({ ...current, category: event.target.value as DocumentItem["category"] }));
-                    setIsEditDirty(true);
-                  }} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900">
-                    <option value="report">Report</option>
-                    <option value="policy">Policy</option>
-                    <option value="citizens_charter">Citizen&apos;s Charter</option>
-                    <option value="org_chart">Org chart</option>
-                    <option value="development_plan">Hospital Development Plan</option>
-                    <option value="patient_rights">Patient Rights</option>
-                    <option value="other">Other</option>
-                  </select>
-                </label>
-                <label className="block text-sm font-medium text-slate-700">
-                  Publication status
-                  <select value={editForm.status} onChange={(event) => {
-                    setEditForm((current) => ({ ...current, status: event.target.value as "draft" | "published" }));
-                    setIsEditDirty(true);
-                  }} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900">
-                    <option value="draft">Draft</option>
-                    <option value="published">Published</option>
-                  </select>
-                  <span className="mt-1 block text-xs font-normal text-slate-500">Drafts stay in admin; published documents are public.</span>
-                </label>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700" htmlFor="replacement-document-file">Replace file (optional)</label>
-                <p className="mt-1 text-xs text-slate-500">
-                  Current file: {currentFileName}. Leave this empty to keep it.
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {editForm.category === "org_chart"
-                    ? "Org chart images, including SVG: maximum 25MB. SVG is sanitized on upload and stays sharp when enlarged. Org chart PDFs and other documents: maximum 15MB."
-                    : "Images: maximum 5MB. Documents: maximum 15MB."}
-                </p>
-                <input
-                  id="replacement-document-file"
-                  ref={editFileInputRef}
-                  type="file"
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.svg,application/pdf,image/png,image/jpeg,image/webp,image/svg+xml"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0] ?? null;
-                    setEditFile(file);
-                    if (file?.name.toLowerCase().endsWith(".svg")) {
-                      setEditForm((current) => ({ ...current, category: "org_chart" }));
-                    }
-                    setIsEditDirty(true);
-                  }}
-                  className="mt-2 block w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-full file:border-0 file:bg-violet-700 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
-                />
-                <ImageAttributionFields files={editSelectedFile?.type.startsWith("image/") ? [editSelectedFile] : []} />
-                {editSelectedFile ? <p className="mt-2 text-sm text-violet-700">Replacement selected: {editSelectedFile.name}</p> : null}
-                {uploadProgress?.target === "edit" ? <div className="mt-3"><UploadProgress percentage={uploadProgress.percentage} /></div> : null}
-
-                {/* Preview: replacement file kung may napili, kung wala ang kasalukuyang file */}
-                <div className="mt-4">
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-                      {editSelectedFile ? "New file preview (not saved yet)" : "Current file preview"}
-                    </p>
-                    {(editSelectedFile ? editPreviewUrl : currentFileUrl) ? (
-                      <a
-                        href={(editSelectedFile ? editPreviewUrl : currentFileUrl) ?? undefined}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs font-semibold text-violet-700 hover:text-violet-900"
-                      >
-                        Open in new tab
-                      </a>
-                    ) : null}
-                  </div>
-                  <div className="h-80 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-                    {editSelectedFile ? (
-                      <FilePreview
-                        url={editPreviewUrl}
-                        name={editSelectedFile.name}
-                        extension={editSelectedFile.name.split(".").pop()}
-                        mimeType={editSelectedFile.type}
-                      />
-                    ) : (
-                      <FilePreview
-                        url={currentFileUrl}
-                        name={currentFileName}
-                        extension={editingDocument?.fileExtension ?? currentFileName.split(".").pop()}
-                        mimeType={editingDocument?.mimeType}
-                      />
-                    )}
-                  </div>
-                </div>
-              </div>
-              <label className="block text-sm font-medium text-slate-700">
-                Description
-                <textarea maxLength={5000} value={editForm.description} onChange={(event) => {
-                  setEditForm((current) => ({ ...current, description: event.target.value }));
-                  setIsEditDirty(true);
-                }} className="mt-2 min-h-28 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900" />
-              </label>
-              {error ? <div role="alert" className="border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
-              <div className="flex justify-end gap-3">
-                <button type="button" disabled={isSubmitting} onClick={requestCloseEdit} className="border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">Cancel</button>
-                <button type="submit" disabled={isSubmitting} className="bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60">{isSubmitting ? "Saving..." : "Save changes"}</button>
-              </div>
-            </form>
-          </section>
-        </div>
+        <EditDocumentForm
+          editingDocument={editingDocument}
+          form={editForm}
+          selectedFile={editSelectedFile}
+          previewUrl={editPreviewUrl}
+          currentFileName={currentFileName}
+          currentFileUrl={currentFileUrl}
+          fileInputRef={editFileInputRef}
+          isSubmitting={isSubmitting}
+          error={error}
+          uploadProgress={uploadProgress?.target === "edit" ? uploadProgress.percentage : undefined}
+          defaultTitle={defaultTitleForCategory(editForm.category)}
+          onChange={(updates) => {
+            setEditForm((current) => ({ ...current, ...updates }));
+            setIsEditDirty(true);
+          }}
+          onFileSelect={(file) => {
+            setEditFile(file);
+            if (file?.name.toLowerCase().endsWith(".svg")) {
+              setEditForm((current) => ({ ...current, category: "org_chart" }));
+            }
+            setIsEditDirty(true);
+          }}
+          onSubmit={handleEditSubmit}
+          onClose={requestCloseEdit}
+        />
       ) : null}
 
       {pendingNavigation ? (
