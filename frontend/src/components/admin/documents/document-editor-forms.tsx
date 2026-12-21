@@ -293,7 +293,7 @@ export function EditDocumentForm({
             {/* Preview: replacement file kung may napili, kung wala ang kasalukuyang file */}
             <div className="mt-4">
               <div className="mb-2 flex items-center justify-between gap-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                <p className="text-xs font-semibold text-slate-500">
                   {selectedFile ? "New file preview (not saved yet)" : "Current file preview"}
                 </p>
                 {(selectedFile ? previewUrl : currentFileUrl) ? (

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
-import { AdminModal } from "@/components/admin/ui";
+import { AdminButton, AdminModal } from "@/components/admin/ui";
 import { CitizensCharterSlideshowManager } from "@/components/admin/citizens-charter-slideshow-manager";
 import { CreateDocumentForm, EditDocumentForm, UploadProgress, type DocumentFormState } from "@/components/admin/documents/document-editor-forms";
 import { DocumentsList, DOCUMENT_CATEGORY_LABELS } from "@/components/admin/documents/documents-list";
@@ -56,6 +56,7 @@ export default function AdminDocumentsPage() {
   const [formError, setFormError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isSlideshowOpen, setIsSlideshowOpen] = useState(false);
   const [isCreateDirty, setIsCreateDirty] = useState(false);
   const [isEditDirty, setIsEditDirty] = useState(false);
   const [restoredDraft, setRestoredDraft] = useState(false);
@@ -143,13 +144,13 @@ export default function AdminDocumentsPage() {
   }, [form, isCreateDirty]);
 
   useEffect(() => {
-    if (!isFormOpen && !pendingNavigation) return;
+    if (!isFormOpen && !pendingNavigation && !isSlideshowOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [isFormOpen, pendingNavigation]);
+  }, [isFormOpen, isSlideshowOpen, pendingNavigation]);
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;
@@ -426,30 +427,28 @@ export default function AdminDocumentsPage() {
     <AdminShell title="Documents" onNavigationAttempt={requestNavigation}>
       {loadError ? <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{loadError}</div> : null}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm leading-6 text-slate-600">Manage public documents, reports, policies, and key hospital resources.</p>
-        <button type="button" onClick={beginCreate} className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-800">
-          {restoredDraft || isCreateDirty ? "Continue draft" : "Add document"}
-        </button>
+        <p className="max-w-3xl text-sm leading-6 text-slate-600">Manage public documents, reports, policies, and key hospital resources.</p>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          <Link href="/admin/documents/hospital-history" className="px-2 py-2 text-sm font-semibold text-violet-800 hover:text-violet-900">
+            Manage hospital history
+          </Link>
+          <AdminButton type="button" variant="secondary" onClick={() => setIsSlideshowOpen(true)} className="whitespace-nowrap">
+            Header photos
+          </AdminButton>
+          <AdminButton type="button" onClick={beginCreate} className="whitespace-nowrap">
+            {restoredDraft || isCreateDirty ? "Continue draft" : "Add document"}
+          </AdminButton>
+        </div>
       </div>
 
-      <section className="mb-8 flex flex-col gap-4 rounded-2xl border border-violet-200 bg-violet-50/70 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Hospital History</h2>
-          <p className="mt-1 text-sm text-slate-600">Edit the hospital history story and upload its background photo.</p>
+      <details className="mb-4 rounded-xl border border-violet-200 bg-white">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-violet-800">Import from Excel</summary>
+        <div className="border-t border-violet-100 px-4 py-3">
+          <CmsSpreadsheetImport resource="documents" onImported={loadItems} />
         </div>
-        <Link href="/admin/documents/hospital-history" className="inline-flex shrink-0 justify-center rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-800">
-          Manage Hospital History
-        </Link>
-      </section>
+      </details>
 
-      <CitizensCharterSlideshowManager />
-
-      <CmsSpreadsheetImport resource="documents" onImported={loadItems} />
-      <div className="mb-3 flex items-center justify-between">
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          <input type="checkbox" checked={items.length > 0 && selectedIds.length === items.length} onChange={(event) => setSelectedIds(event.target.checked ? items.map((item) => item.id) : [])} />
-          Select all documents
-        </label>
+      <div className="mb-3 flex justify-end">
         <CmsBulkDeleteButton resource="documents" ids={selectedIds} itemLabel="document" onDeleted={async () => {
           if (editingId && selectedIds.includes(editingId)) {
             closeEdit();
@@ -466,6 +465,8 @@ export default function AdminDocumentsPage() {
         onToggleSelection={(id, checked) => setSelectedIds((current) => checked ? [...current, id] : current.filter((selectedId) => selectedId !== id))}
         onEdit={beginEdit}
         onDelete={handleDelete}
+        onAdd={beginCreate}
+        addLabel={restoredDraft || isCreateDirty ? "Continue draft" : "Add document"}
       />
 
       <div className="mt-6">
@@ -479,6 +480,16 @@ export default function AdminDocumentsPage() {
           ← Back to content overview
         </Link>
       </div>
+
+      <AdminModal
+        open={isSlideshowOpen}
+        size="lg"
+        closeOnOutsideClick={false}
+        title="Header photos"
+        onClose={() => setIsSlideshowOpen(false)}
+      >
+        <CitizensCharterSlideshowManager />
+      </AdminModal>
 
       <AdminModal
         open={isFormOpen && !pendingNavigation}
@@ -554,14 +565,14 @@ export default function AdminDocumentsPage() {
           if (!isSubmitting) setPendingNavigation(null);
         }}
       >
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-700">Unsaved changes</p>
-            <p className="mt-3 text-sm leading-6 text-slate-600">{leaveMessage}</p>
-            {uploadProgress?.target === "navigation" ? <div className="mt-4"><UploadProgress percentage={uploadProgress.percentage} /></div> : null}
-            {navigationError ? <div role="alert" className="mt-4 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{navigationError}</div> : null}
-            <div className="mt-6 flex flex-wrap justify-end gap-2">
-              <button type="button" disabled={isSubmitting} onClick={() => setPendingNavigation(null)} className="border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Stay</button>
-              <button type="button" disabled={isSubmitting} onClick={discardAndNavigate} className="border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Discard</button>
-              <button type="button" disabled={isSubmitting} onClick={saveDraftAndNavigate} className="bg-violet-700 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60">{isSubmitting ? "Saving..." : isEditDirty && editingId ? "Save changes & leave" : "Save draft & leave"}</button>
+        <p className="text-sm font-semibold text-violet-700">Unsaved changes</p>
+        <p className="mt-3 text-sm leading-6 text-slate-600">{leaveMessage}</p>
+        {uploadProgress?.target === "navigation" ? <div className="mt-4"><UploadProgress percentage={uploadProgress.percentage} /></div> : null}
+        {navigationError ? <div role="alert" className="mt-4 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{navigationError}</div> : null}
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <button type="button" disabled={isSubmitting} onClick={() => setPendingNavigation(null)} className="border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Stay</button>
+          <button type="button" disabled={isSubmitting} onClick={discardAndNavigate} className="border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Discard</button>
+          <button type="button" disabled={isSubmitting} onClick={saveDraftAndNavigate} className="bg-violet-700 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60">{isSubmitting ? "Saving..." : isEditDirty && editingId ? "Save changes & leave" : "Save draft & leave"}</button>
           </div>
       </AdminModal>
     </AdminShell>
