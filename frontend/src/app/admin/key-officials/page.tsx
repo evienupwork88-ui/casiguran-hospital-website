@@ -157,23 +157,23 @@ export default function AdminKeyOfficialsPage() {
 
                     <div className="min-w-0 space-y-3">
                       <AdminField label="First name" htmlFor={`first-name-${slug}`} required>
-                        <input id={`first-name-${slug}`} required maxLength={100} value={official.firstName} onChange={(event) => updateField(slug, "firstName", event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-violet-500 focus:bg-white" />
+                        <input id={`first-name-${slug}`} required maxLength={100} value={official.firstName} onChange={(event) => updateField(slug, "firstName", event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-violet-500" />
                       </AdminField>
                       <AdminField label="Middle name (optional)" htmlFor={`middle-name-${slug}`}>
-                        <input id={`middle-name-${slug}`} maxLength={100} value={official.middleName} onChange={(event) => updateField(slug, "middleName", event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-violet-500 focus:bg-white" />
+                        <input id={`middle-name-${slug}`} maxLength={100} value={official.middleName} onChange={(event) => updateField(slug, "middleName", event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-violet-500" />
                       </AdminField>
                       <AdminField label="Last name" htmlFor={`last-name-${slug}`} required>
-                        <input id={`last-name-${slug}`} required maxLength={100} value={official.lastName} onChange={(event) => updateField(slug, "lastName", event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-violet-500 focus:bg-white" />
+                        <input id={`last-name-${slug}`} required maxLength={100} value={official.lastName} onChange={(event) => updateField(slug, "lastName", event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-violet-500" />
                       </AdminField>
                       <AdminField label="Name extension (optional)" htmlFor={`name-extension-${slug}`}>
-                        <input id={`name-extension-${slug}`} maxLength={30} value={official.nameExtension} onChange={(event) => updateField(slug, "nameExtension", event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-violet-500 focus:bg-white" />
+                        <input id={`name-extension-${slug}`} maxLength={30} value={official.nameExtension} onChange={(event) => updateField(slug, "nameExtension", event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-violet-500" />
                       </AdminField>
                       <AdminField label={slug === "chief-of-hospital" ? "Position" : "Leadership role"} htmlFor={`position-${slug}`} required>
-                        <input id={`position-${slug}`} required maxLength={200} value={official.position} onChange={(event) => updateField(slug, "position", event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-violet-500 focus:bg-white" />
+                        <input id={`position-${slug}`} required maxLength={200} value={official.position} onChange={(event) => updateField(slug, "position", event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-violet-500" />
                       </AdminField>
                       {slug !== "chief-of-hospital" ? (
                         <AdminField label="Official position" htmlFor={`official-position-${slug}`} required>
-                          <input id={`official-position-${slug}`} required maxLength={200} value={official.officialPosition ?? ""} onChange={(event) => updateField(slug, "officialPosition", event.target.value)} placeholder="e.g. Medical Specialist III" className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-violet-500 focus:bg-white" />
+                          <input id={`official-position-${slug}`} required maxLength={200} value={official.officialPosition ?? ""} onChange={(event) => updateField(slug, "officialPosition", event.target.value)} placeholder="e.g. Medical Specialist III" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-violet-500" />
                         </AdminField>
                       ) : null}
                       <p className="text-xs leading-5 text-slate-500">JPG, PNG, or WebP, maximum 5MB. Saving a new photo replaces the current photo.</p>
