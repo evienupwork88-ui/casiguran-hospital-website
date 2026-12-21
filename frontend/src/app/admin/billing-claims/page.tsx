@@ -288,7 +288,7 @@ export default function AdminBillingClaimsPage() {
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">{content.coverImages.map((image, index) => (
                 <div key={`${image.url}-${index}`} className="overflow-hidden rounded-xl border border-slate-200">
                   <Image src={image.url} alt={`${billingClaimsLabels[activeSection]} slideshow image ${index + 1}`} width={500} height={300} unoptimized className="h-28 w-full object-cover" />
-                  <button type="button" onClick={() => void handleRemoveImage(index)} disabled={removingImage === index} className={`${removeButtonClassName} m-2 w-[calc(100%-1rem)]`}>{removingImage === index ? "Removing..." : "Remove photo"}</button>
+                  <button type="button" onClick={() => void handleRemoveImage(index)} disabled={removingImage !== null} className={`${removeButtonClassName} m-2 w-[calc(100%-1rem)]`}>{removingImage === index ? "Removing..." : "Remove photo"}</button>
                 </div>
               ))}</div>
             ) : <AdminEmptyState title="No slideshow photos uploaded yet" />}
