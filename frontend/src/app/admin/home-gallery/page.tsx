@@ -5,6 +5,7 @@ import { ImageAttributionFields } from "@/components/admin/image-attribution-fie
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AdminBadge, AdminButton, AdminCard, AdminEmptyState, AdminField } from "@/components/admin/ui";
 import { useNotifications } from "@/components/providers/notification-provider";
 import {
   getAdminHomeGallery,
@@ -14,8 +15,6 @@ import {
   type HomeGallery,
 } from "@/lib/api/home-gallery";
 
-const labelClassName = "block text-sm font-medium text-slate-700";
-
 export default function AdminHomeGalleryPage() {
   const [gallery, setGallery] = useState<HomeGallery | null>(null);
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
@@ -24,6 +23,7 @@ export default function AdminHomeGalleryPage() {
   const [isReordering, setIsReordering] = useState(false);
   const [removingImage, setRemovingImage] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const { showSuccess, showError } = useNotifications();
 
   useEffect(() => {
@@ -44,10 +44,12 @@ export default function AdminHomeGalleryPage() {
   async function handleUpload() {
     if (!selectedImages.length) return;
     setError("");
+    setSuccess("");
     setIsUploading(true);
     try {
       setGallery(await uploadHomeGalleryImages(selectedImages));
       setSelectedImages([]);
+      setSuccess("Homepage gallery photos uploaded.");
       showSuccess("Homepage gallery photos uploaded.", "Gallery updated");
     } catch (uploadError) {
       const message = uploadError instanceof Error ? uploadError.message : "Unable to upload gallery photos.";
@@ -61,9 +63,11 @@ export default function AdminHomeGalleryPage() {
   async function handleRemove(index: number) {
     if (!window.confirm("Remove this photo from the homepage gallery?")) return;
     setError("");
+    setSuccess("");
     setRemovingImage(index);
     try {
       setGallery(await removeHomeGalleryImage(index));
+      setSuccess("Photo removed from the homepage gallery.");
       showSuccess("Photo removed from the homepage gallery.", "Photo removed");
     } catch (removeError) {
       const message = removeError instanceof Error ? removeError.message : "Unable to remove the photo.";
@@ -81,9 +85,11 @@ export default function AdminHomeGalleryPage() {
     const order = gallery.images.map((_, currentIndex) => currentIndex);
     [order[index], order[target]] = [order[target], order[index]];
     setError("");
+    setSuccess("");
     setIsReordering(true);
     try {
       setGallery(await reorderHomeGalleryImages(order));
+      setSuccess("Photo order updated.");
     } catch (reorderError) {
       const message = reorderError instanceof Error ? reorderError.message : "Unable to reorder gallery photos.";
       setError(message);
@@ -94,28 +100,32 @@ export default function AdminHomeGalleryPage() {
   }
 
   if (isLoading) {
-    return <AdminShell title="Homepage Gallery"><div className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-600">Loading homepage gallery...</div></AdminShell>;
+    return <AdminShell title="Homepage Gallery"><AdminCard className="py-8 text-center text-slate-600">Loading homepage gallery...</AdminCard></AdminShell>;
   }
 
   return (
     <AdminShell title="Homepage Gallery">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-3xl text-sm leading-6 text-slate-600">
-          Manage the photos shown in the homepage gallery. Upload up to 30 JPG, PNG, or WebP images, then arrange them in display order.
+          Manage the photos shown in the homepage gallery.
         </p>
-        <a href="/" target="_blank" rel="noreferrer" className="rounded-xl border border-violet-200 bg-white px-4 py-2.5 text-sm font-semibold text-violet-700 hover:bg-violet-50">
+        <a href="/" target="_blank" rel="noreferrer" className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-violet-200 bg-white px-3.5 py-2 text-sm font-semibold text-violet-800 transition-colors hover:bg-violet-50">
           Preview homepage
         </a>
       </div>
 
-      {error ? <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
+      {error ? <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div> : null}
+      {success ? <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{success}</div> : null}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="text-lg font-semibold text-slate-900">Homepage photos</h2>
-        <p className="mt-1 text-sm text-slate-600">Photos appear on the public homepage in the order shown below. Maximum 30 photos.</p>
-        <label className={`${labelClassName} mt-5`}>
-          Add photos
+      <AdminCard className="mb-4">
+        <div className="mb-4">
+          <h2 className="text-base font-semibold text-slate-900">Homepage photos</h2>
+          <p className="mt-1 text-sm text-slate-600">Upload up to 30 JPG, PNG, or WebP images, then arrange them in display order.</p>
+        </div>
+        <div className="mt-4">
+          <AdminField label="Add photos" htmlFor="gallery-images">
           <input
+            id="gallery-images"
             type="file"
             accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
             multiple
@@ -124,55 +134,55 @@ export default function AdminHomeGalleryPage() {
               setSelectedImages(Array.from(event.currentTarget.files ?? []));
               event.currentTarget.value = "";
             }}
-            className="mt-2 block w-full rounded-xl border border-slate-300 bg-slate-50 p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-violet-800"
+            className="mt-2 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm file:mr-2 file:rounded-md file:border-0 file:bg-violet-100 file:px-2 file:py-1.5 file:text-xs file:font-semibold file:text-violet-800 sm:file:mr-3 sm:file:px-3 sm:file:text-sm"
           />
-        </label>
-            <ImageAttributionFields files={selectedImages} />
+          </AdminField>
+        </div>
+        <ImageAttributionFields files={selectedImages} />
 
         {selectedImages.length > 0 && gallery ? (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-violet-50 px-3 py-2 text-sm">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-violet-100 bg-violet-50 px-3 py-2 text-sm">
             <span className="text-violet-900">{selectedImages.length} photo(s) selected</span>
-            <button
+            <AdminButton
               type="button"
               onClick={() => void handleUpload()}
               disabled={isUploading || selectedImages.length + gallery.images.length > 30}
-              className="rounded-lg bg-violet-700 px-3 py-2 font-semibold text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-violet-400"
             >
               {isUploading ? "Uploading..." : "Upload photos"}
-            </button>
+            </AdminButton>
           </div>
         ) : null}
         {selectedImages.length > 0 && gallery && selectedImages.length + gallery.images.length > 30 ? (
           <p role="alert" className="mt-2 text-sm text-red-700">Remove existing photos or choose fewer files. Maximum is 30 photos.</p>
         ) : null}
+      </AdminCard>
 
-        {gallery?.images.length ? (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {gallery.images.map((image, index) => (
-              <div key={`${image.url}-${index}`} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                <Image
-                  src={image.url}
-                  alt={`Homepage gallery photo ${index + 1}`}
-                  width={800}
-                  height={600}
-                  unoptimized
-                  className="block h-auto w-full bg-slate-100"
-                />
-                <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-3 py-2">
-                  <span className="text-xs font-medium text-slate-600">Photo {index + 1}</span>
-                  <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => void moveImage(index, -1)} disabled={index === 0 || isReordering || removingImage !== null} aria-label={`Move photo ${index + 1} earlier`} className="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">↑</button>
-                    <button type="button" onClick={() => void moveImage(index, 1)} disabled={index === gallery.images.length - 1 || isReordering || removingImage !== null} aria-label={`Move photo ${index + 1} later`} className="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">↓</button>
-                    <button type="button" onClick={() => void handleRemove(index)} disabled={removingImage !== null || isReordering} className="rounded-md px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40">{removingImage === index ? "Removing..." : "Remove"}</button>
-                  </div>
+      {gallery?.images.length ? (
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {gallery.images.map((image, index) => (
+            <article key={`${image.url}-${index}`} className="min-w-0 overflow-hidden rounded-xl border border-violet-200 bg-white">
+              <Image
+                src={image.url}
+                alt={`Homepage gallery photo ${index + 1}`}
+                width={800}
+                height={600}
+                unoptimized
+                className="block h-auto max-h-72 w-full bg-slate-100 object-contain"
+              />
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-3 py-2.5">
+                <AdminBadge variant="brand">Photo {index + 1}</AdminBadge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={() => void moveImage(index, -1)} disabled={index === 0 || isReordering || removingImage !== null} aria-label={`Move photo ${index + 1} earlier`} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">↑</button>
+                  <button type="button" onClick={() => void moveImage(index, 1)} disabled={index === gallery.images.length - 1 || isReordering || removingImage !== null} aria-label={`Move photo ${index + 1} later`} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">↓</button>
+                  <button type="button" onClick={() => void handleRemove(index)} disabled={removingImage !== null || isReordering} className="rounded-lg border border-red-300 px-2.5 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-50 disabled:opacity-40">{removingImage === index ? "Removing..." : "Remove"}</button>
                 </div>
               </div>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-5 rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500">No homepage photos uploaded yet.</p>
-        )}
-      </section>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <AdminEmptyState title="No homepage photos yet" description="Upload photos to build the homepage gallery." />
+      )}
     </AdminShell>
   );
 }
