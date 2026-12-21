@@ -33,6 +33,9 @@ type DepartmentEditorProps<T extends DepartmentContent> = {
   uploadImages: (files: File[]) => Promise<T>;
   removeImage: (index: number) => Promise<T>;
   uploadChart: (file: File) => Promise<T>;
+  removeConfirmationText?: string;
+  clearSelectedChartOnOpen?: boolean;
+  multilineHighlightDescription?: boolean;
 };
 
 const inputClassName = "mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white";
@@ -47,6 +50,9 @@ export function DepartmentEditor<T extends DepartmentContent>({
   uploadImages,
   removeImage,
   uploadChart,
+  removeConfirmationText,
+  clearSelectedChartOnOpen = true,
+  multilineHighlightDescription = true,
 }: DepartmentEditorProps<T>) {
   const [content, setContent] = useState<T | null>(null);
   const [form, setForm] = useState<DepartmentForm>({
@@ -163,7 +169,7 @@ export function DepartmentEditor<T extends DepartmentContent>({
   }
 
   async function handleRemoveImage(index: number) {
-    if (!window.confirm(`Remove this photo from the ${name} slideshow?`)) return;
+    if (!window.confirm(removeConfirmationText ?? `Remove this photo from the ${name} slideshow?`)) return;
     setError("");
     setRemovingImage(index);
     try {
@@ -225,7 +231,7 @@ export function DepartmentEditor<T extends DepartmentContent>({
                   <div className="mt-4 space-y-4">{form.highlights.map((item, index) => (
                     <div key={index} className="grid gap-3 rounded-xl border border-slate-200 p-4 md:grid-cols-[1fr_1.5fr_auto] md:items-start">
                       <label className={labelClassName}>Service title<input value={item.title} onChange={(event) => updateHighlight(index, "title", event.target.value)} maxLength={200} required className={inputClassName} /></label>
-                      <label className={labelClassName}>Description<textarea value={item.description} onChange={(event) => updateHighlight(index, "description", event.target.value)} maxLength={1000} rows={2} className={inputClassName} /></label>
+                      <label className={labelClassName}>Description{multilineHighlightDescription ? <textarea value={item.description} onChange={(event) => updateHighlight(index, "description", event.target.value)} maxLength={1000} rows={2} className={inputClassName} /> : <input value={item.description} onChange={(event) => updateHighlight(index, "description", event.target.value)} maxLength={1000} className={inputClassName} />}</label>
                       <AdminButton type="button" variant="ghost" onClick={() => setForm((current) => ({ ...current, highlights: current.highlights.filter((_, itemIndex) => itemIndex !== index) }))} className="mt-6 text-red-700">Remove</AdminButton>
                     </div>
                   ))}</div>
@@ -256,7 +262,7 @@ export function DepartmentEditor<T extends DepartmentContent>({
               <AdminCard>
                 <h2 className="text-lg font-semibold text-slate-900">Photos and chart</h2>
                 <p className="mt-1 text-sm text-slate-600">Manage the public slideshow and {name} organizational chart.</p>
-                <AdminButton type="button" variant="secondary" onClick={() => { setSelectedImages([]); setSelectedChartImage(null); setError(""); setIsPhotoModalOpen(true); }} className="mt-4 w-full">Manage photos ({content.coverImages.length}/10)</AdminButton>
+                <AdminButton type="button" variant="secondary" onClick={() => { setSelectedImages([]); if (clearSelectedChartOnOpen) setSelectedChartImage(null); setError(""); setIsPhotoModalOpen(true); }} className="mt-4 w-full">Manage photos ({content.coverImages.length}/10)</AdminButton>
                 <AdminButton type="submit" form="department-editor-form" disabled={isSaving} className="mt-3 w-full">{isSaving ? "Saving..." : `Save ${name} content`}</AdminButton>
                 <Link href={publicPath} target="_blank" className="mt-3 block text-center text-sm font-semibold text-violet-700 hover:underline">Preview public page</Link>
               </AdminCard>
