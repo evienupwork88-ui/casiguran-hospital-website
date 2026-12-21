@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import { getLocalImageAttribution, setLocalImageAttribution } from "@/lib/image-attribution";
 
-export function ImageAttributionFields({ files }: { files: File[] }) {
+export function ImageAttributionFields({
+  files,
+  inputClassName = "mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-violet-500 focus:bg-white",
+}: {
+  files: File[];
+  inputClassName?: string;
+}) {
   const [values, setValues] = useState<string[]>([]);
 
   useEffect(() => {
@@ -28,7 +34,7 @@ export function ImageAttributionFields({ files }: { files: File[] }) {
               setValues((current) => current.map((item, currentIndex) => currentIndex === index ? value : item));
             }}
             placeholder="e.g. Photo by Name / Source: URL"
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none focus:border-violet-500 focus:bg-white"
+            className={inputClassName}
           />
         </label>
       ))}

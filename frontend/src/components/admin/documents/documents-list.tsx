@@ -48,6 +48,17 @@ export function DocumentsList({
 
   return (
     <>
+      <div className="mb-3 flex items-center gap-2 xl:hidden">
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          <input
+            type="checkbox"
+            aria-label="Select all documents"
+            checked={selectedIds.length === items.length}
+            onChange={(event) => onSelectAll(event.target.checked)}
+          />
+          <span>Select all documents</span>
+        </label>
+      </div>
       <div className="grid gap-3 xl:hidden">
         {items.map((item) => (
           <AdminCard key={item.id} className="min-w-0 p-4">

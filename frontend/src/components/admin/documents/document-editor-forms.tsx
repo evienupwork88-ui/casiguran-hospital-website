@@ -2,6 +2,7 @@
 
 import type { FormEventHandler, RefObject } from "react";
 import { ImageAttributionFields } from "@/components/admin/image-attribution-fields";
+import { AdminButton } from "@/components/admin/ui";
 import type { DocumentItem } from "@/lib/api/documents";
 
 export type DocumentFormState = {
@@ -94,6 +95,7 @@ export function CreateDocumentForm({
   onChange,
   onFileSelect,
   onSubmit,
+  onClose,
 }: {
   form: DocumentFormState;
   selectedFile: File | null;
@@ -105,6 +107,7 @@ export function CreateDocumentForm({
   onChange: (updates: Partial<DocumentFormState>) => void;
   onFileSelect: (file: File | null) => void;
   onSubmit: FormEventHandler<HTMLFormElement>;
+  onClose: () => void;
 }) {
   return (
     <form onSubmit={onSubmit} className="space-y-5">
@@ -117,7 +120,7 @@ export function CreateDocumentForm({
             value={form.title}
             placeholder={`Optional — defaults to ${defaultTitle}`}
             onChange={(event) => onChange({ title: event.target.value })}
-            className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white"
+            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
           />
           <datalist id="document-title-suggestions">
             <option value="Hospital Development Plan" />
@@ -129,7 +132,7 @@ export function CreateDocumentForm({
           <select
             value={form.category}
             onChange={(event) => onChange({ category: event.target.value as DocumentItem["category"] })}
-            className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white"
+            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
           >
             <option value="report">Report</option>
             <option value="policy">Policy</option>
@@ -146,7 +149,7 @@ export function CreateDocumentForm({
           <select
             value={form.status}
             onChange={(event) => onChange({ status: event.target.value as "draft" | "published" })}
-            className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white"
+            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
           >
             <option value="draft">Draft</option>
             <option value="published">Published</option>
@@ -163,7 +166,7 @@ export function CreateDocumentForm({
             type="file"
             accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.svg,application/pdf,image/png,image/jpeg,image/webp,image/svg+xml"
             onChange={(event) => onFileSelect(event.target.files?.[0] ?? null)}
-            className="mt-2 block w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-full file:border-0 file:bg-violet-700 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+            className="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500 file:mr-3 file:rounded-full file:border-0 file:bg-violet-700 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
             required={!selectedFile}
           />
           {selectedFile ? <span className="mt-1 block text-sm text-violet-700">Selected: {selectedFile.name}</span> : null}
@@ -173,7 +176,10 @@ export function CreateDocumentForm({
               : "Images: maximum 5MB. Documents: maximum 15MB. SVG files are available for Org chart and set that category automatically."}
           </span>
         </label>
-        <ImageAttributionFields files={selectedFile?.type.startsWith("image/") ? [selectedFile] : []} />
+        <ImageAttributionFields
+          files={selectedFile?.type.startsWith("image/") ? [selectedFile] : []}
+          inputClassName="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
+        />
 
         {uploadProgress !== undefined ? <UploadProgress percentage={uploadProgress} /> : null}
 
@@ -183,7 +189,7 @@ export function CreateDocumentForm({
             maxLength={5000}
             value={form.description}
             onChange={(event) => onChange({ description: event.target.value })}
-            className="mt-2 min-h-24 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white"
+            className="mt-2 min-h-24 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
           />
         </label>
       </div>
@@ -194,14 +200,13 @@ export function CreateDocumentForm({
         </div>
       ) : null}
 
-      <div className="mt-6 flex justify-end">
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-violet-400"
-        >
+      <div className="mt-6 flex justify-end gap-2">
+        <AdminButton type="button" variant="secondary" disabled={isSubmitting} onClick={onClose}>
+          Cancel
+        </AdminButton>
+        <AdminButton type="submit" disabled={isSubmitting}>
           {isSubmitting ? "Saving..." : form.status === "published" ? "Publish document" : "Save as draft"}
-        </button>
+        </AdminButton>
       </div>
     </form>
   );
@@ -242,99 +247,121 @@ export function EditDocumentForm({
 }) {
   return (
     <form onSubmit={onSubmit} className="space-y-5">
-          <label className="block text-sm font-medium text-slate-700">
-            Title
-            <input maxLength={200} value={form.title} placeholder={`Optional — defaults to ${defaultTitle}`} onChange={(event) => onChange({ title: event.target.value })} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900" />
-          </label>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <label className="block text-sm font-medium text-slate-700">
-              Category
-              <select value={form.category} onChange={(event) => onChange({ category: event.target.value as DocumentItem["category"] })} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900">
-                <option value="report">Report</option>
-                <option value="policy">Policy</option>
-                <option value="citizens_charter">Citizen&apos;s Charter</option>
-                <option value="org_chart">Org chart</option>
-                <option value="development_plan">Hospital Development Plan</option>
-                <option value="patient_rights">Patient Rights</option>
-                <option value="other">Other</option>
-              </select>
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
-              Publication status
-              <select value={form.status} onChange={(event) => onChange({ status: event.target.value as "draft" | "published" })} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900">
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-              </select>
-              <span className="mt-1 block text-xs font-normal text-slate-500">Drafts stay in admin; published documents are public.</span>
-            </label>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700" htmlFor="replacement-document-file">Replace file (optional)</label>
-            <p className="mt-1 text-xs text-slate-500">
-              Current file: {currentFileName}. Leave this empty to keep it.
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              {form.category === "org_chart"
-                ? "Org chart images, including SVG: maximum 25MB. SVG is sanitized on upload and stays sharp when enlarged. Org chart PDFs and other documents: maximum 15MB."
-                : "Images: maximum 5MB. Documents: maximum 15MB."}
-            </p>
-            <input
-              id="replacement-document-file"
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.svg,application/pdf,image/png,image/jpeg,image/webp,image/svg+xml"
-              onChange={(event) => onFileSelect(event.target.files?.[0] ?? null)}
-              className="mt-2 block w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-full file:border-0 file:bg-violet-700 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
-            />
-            <ImageAttributionFields files={selectedFile?.type.startsWith("image/") ? [selectedFile] : []} />
-            {selectedFile ? <p className="mt-2 text-sm text-violet-700">Replacement selected: {selectedFile.name}</p> : null}
-            {uploadProgress !== undefined ? <div className="mt-3"><UploadProgress percentage={uploadProgress} /></div> : null}
+      <label className="block text-sm font-medium text-slate-700">
+        Title
+        <input
+          maxLength={200}
+          value={form.title}
+          placeholder={`Optional — defaults to ${defaultTitle}`}
+          onChange={(event) => onChange({ title: event.target.value })}
+          className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
+        />
+      </label>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <label className="block text-sm font-medium text-slate-700">
+          Category
+          <select
+            value={form.category}
+            onChange={(event) => onChange({ category: event.target.value as DocumentItem["category"] })}
+            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
+          >
+            <option value="report">Report</option>
+            <option value="policy">Policy</option>
+            <option value="citizens_charter">Citizen&apos;s Charter</option>
+            <option value="org_chart">Org chart</option>
+            <option value="development_plan">Hospital Development Plan</option>
+            <option value="patient_rights">Patient Rights</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          Publication status
+          <select
+            value={form.status}
+            onChange={(event) => onChange({ status: event.target.value as "draft" | "published" })}
+            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
+          >
+            <option value="draft">Draft</option>
+            <option value="published">Published</option>
+          </select>
+          <span className="mt-1 block text-xs font-normal text-slate-500">Drafts stay in admin; published documents are public.</span>
+        </label>
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-slate-700" htmlFor="replacement-document-file">Replace file (optional)</label>
+        <p className="mt-1 text-xs text-slate-500">
+          Current file: {currentFileName}. Leave this empty to keep it.
+        </p>
+        <p className="mt-1 text-xs text-slate-500">
+          {form.category === "org_chart"
+            ? "Org chart images, including SVG: maximum 25MB. SVG is sanitized on upload and stays sharp when enlarged. Org chart PDFs and other documents: maximum 15MB."
+            : "Images: maximum 5MB. Documents: maximum 15MB."}
+        </p>
+        <input
+          id="replacement-document-file"
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.svg,application/pdf,image/png,image/jpeg,image/webp,image/svg+xml"
+          onChange={(event) => onFileSelect(event.target.files?.[0] ?? null)}
+          className="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500 file:mr-3 file:rounded-full file:border-0 file:bg-violet-700 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+        />
+        <ImageAttributionFields
+          files={selectedFile?.type.startsWith("image/") ? [selectedFile] : []}
+          inputClassName="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
+        />
+        {selectedFile ? <p className="mt-2 text-sm text-violet-700">Replacement selected: {selectedFile.name}</p> : null}
+        {uploadProgress !== undefined ? <div className="mt-3"><UploadProgress percentage={uploadProgress} /></div> : null}
 
-            {/* Preview: replacement file kung may napili, kung wala ang kasalukuyang file */}
-            <div className="mt-4">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <p className="text-xs font-semibold text-slate-500">
-                  {selectedFile ? "New file preview (not saved yet)" : "Current file preview"}
-                </p>
-                {(selectedFile ? previewUrl : currentFileUrl) ? (
-                  <a
-                    href={(selectedFile ? previewUrl : currentFileUrl) ?? undefined}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-xs font-semibold text-violet-700 hover:text-violet-900"
-                  >
-                    Open in new tab
-                  </a>
-                ) : null}
-              </div>
-              <div className="h-80 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-                {selectedFile ? (
-                  <FilePreview
-                    url={previewUrl}
-                    name={selectedFile.name}
-                    extension={selectedFile.name.split(".").pop()}
-                    mimeType={selectedFile.type}
-                  />
-                ) : (
-                  <FilePreview
-                    url={currentFileUrl}
-                    name={currentFileName}
-                    extension={editingDocument?.fileExtension ?? currentFileName.split(".").pop()}
-                    mimeType={editingDocument?.mimeType}
-                  />
-                )}
-              </div>
-            </div>
+        {/* Preview: replacement file kung may napili, kung wala ang kasalukuyang file */}
+        <div className="mt-4">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <p className="text-xs font-semibold text-slate-500">
+              {selectedFile ? "New file preview (not saved yet)" : "Current file preview"}
+            </p>
+            {(selectedFile ? previewUrl : currentFileUrl) ? (
+              <a
+                href={(selectedFile ? previewUrl : currentFileUrl) ?? undefined}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-semibold text-violet-700 hover:text-violet-900"
+              >
+                Open in new tab
+              </a>
+            ) : null}
           </div>
-          <label className="block text-sm font-medium text-slate-700">
-            Description
-            <textarea maxLength={5000} value={form.description} onChange={(event) => onChange({ description: event.target.value })} className="mt-2 min-h-28 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900" />
-          </label>
-          {error ? <div role="alert" className="border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
-          <div className="flex justify-end gap-3">
-            <button type="button" disabled={isSubmitting} onClick={onClose} className="border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">Cancel</button>
-            <button type="submit" disabled={isSubmitting} className="bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60">{isSubmitting ? "Saving..." : "Save changes"}</button>
+          <div className="h-80 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+            {selectedFile ? (
+              <FilePreview
+                url={previewUrl}
+                name={selectedFile.name}
+                extension={selectedFile.name.split(".").pop()}
+                mimeType={selectedFile.type}
+              />
+            ) : (
+              <FilePreview
+                url={currentFileUrl}
+                name={currentFileName}
+                extension={editingDocument?.fileExtension ?? currentFileName.split(".").pop()}
+                mimeType={editingDocument?.mimeType}
+              />
+            )}
           </div>
+        </div>
+      </div>
+      <label className="block text-sm font-medium text-slate-700">
+        Description
+        <textarea
+          maxLength={5000}
+          value={form.description}
+          onChange={(event) => onChange({ description: event.target.value })}
+          className="mt-2 min-h-28 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
+        />
+      </label>
+      {error ? <div role="alert" className="border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
+      <div className="flex justify-end gap-2">
+        <AdminButton type="button" variant="secondary" disabled={isSubmitting} onClick={onClose}>Cancel</AdminButton>
+        <AdminButton type="submit" disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Save changes"}</AdminButton>
+      </div>
     </form>
   );
 }

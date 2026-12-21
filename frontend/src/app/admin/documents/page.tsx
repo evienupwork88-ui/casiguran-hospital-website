@@ -109,6 +109,7 @@ export default function AdminDocumentsPage() {
   async function loadItems() {
     try {
       const data = await getAdminDocuments();
+      setLoadError("");
       setItems(data);
       setSelectedIds([]);
     } catch (err) {
@@ -552,6 +553,7 @@ export default function AdminDocumentsPage() {
               setRestoredDraft(false);
             }}
             onSubmit={handleSubmit}
+            onClose={requestCloseForm}
           />
         )}
       </AdminModal>
@@ -570,10 +572,10 @@ export default function AdminDocumentsPage() {
         {uploadProgress?.target === "navigation" ? <div className="mt-4"><UploadProgress percentage={uploadProgress.percentage} /></div> : null}
         {navigationError ? <div role="alert" className="mt-4 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{navigationError}</div> : null}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <button type="button" disabled={isSubmitting} onClick={() => setPendingNavigation(null)} className="border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Stay</button>
-          <button type="button" disabled={isSubmitting} onClick={discardAndNavigate} className="border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Discard</button>
-          <button type="button" disabled={isSubmitting} onClick={saveDraftAndNavigate} className="bg-violet-700 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60">{isSubmitting ? "Saving..." : isEditDirty && editingId ? "Save changes & leave" : "Save draft & leave"}</button>
-          </div>
+          <AdminButton type="button" variant="secondary" disabled={isSubmitting} onClick={() => setPendingNavigation(null)}>Stay</AdminButton>
+          <button type="button" disabled={isSubmitting} onClick={discardAndNavigate} className="rounded-lg border border-red-300 px-3.5 py-2 text-sm font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50">Discard</button>
+          <AdminButton type="button" disabled={isSubmitting} onClick={saveDraftAndNavigate}>{isSubmitting ? "Saving..." : isEditDirty && editingId ? "Save changes & leave" : "Save draft & leave"}</AdminButton>
+        </div>
       </AdminModal>
     </AdminShell>
   );
