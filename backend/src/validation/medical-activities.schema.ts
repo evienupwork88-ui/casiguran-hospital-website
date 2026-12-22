@@ -44,6 +44,7 @@ export const registrationSchema = z.object({
   eligibilityConfirmed: z.literal(true, { error: "Confirm that you are a new patient for this service." }),
   privacyAcknowledged: z.literal(true, { error: "Accept the privacy notice to continue." }),
   website: z.string().max(0).optional(),
+  turnstileToken: z.string().max(2048).optional(),
 }).refine((input) => !input.emailConsent || Boolean(input.email), {
   message: "Enter an email address if you want email notifications.",
   path: ["email"],
@@ -95,7 +96,8 @@ export const cancelRegistrationSchema = z.object({
 });
 
 export type ActivityInput = z.infer<typeof activitySchema>;
-export type RegistrationInput = z.infer<typeof registrationSchema>;
+export type RegistrationRequestInput = z.infer<typeof registrationSchema>;
+export type RegistrationInput = Omit<RegistrationRequestInput, "turnstileToken">;
 export type RegistrationListQuery = z.infer<typeof registrationListQuerySchema>;
 export type DeclineRegistrationInput = z.infer<typeof declineRegistrationSchema>;
 export type FollowUpParticipantInput = z.infer<typeof followUpParticipantSchema>;

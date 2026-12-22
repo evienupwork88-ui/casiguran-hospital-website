@@ -8,6 +8,7 @@ import {
 } from "../../controllers/medical-activities.controller";
 import { rejectHoneypot } from "../../middleware/contact-message-limits";
 import { validateBody } from "../../middleware/validate";
+import { verifyMedicalRegistrationTurnstile } from "../../middleware/verify-contact-turnstile";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { registrationSchema, registrationStatusSchema } from "../../validation/medical-activities.schema";
 
@@ -28,6 +29,6 @@ const statusRateLimit = rateLimit({
 router.post("/registrations/status", statusRateLimit, validateBody(registrationStatusSchema), asyncHandler(checkPublicActivityRegistration));
 router.get("/", asyncHandler(listPublicActivities));
 router.get("/:id", asyncHandler(getPublicActivity));
-router.post("/:activityId/registrations", registrationRateLimit, rejectHoneypot, validateBody(registrationSchema), asyncHandler(submitPublicActivityRegistration));
+router.post("/:activityId/registrations", registrationRateLimit, rejectHoneypot, validateBody(registrationSchema), verifyMedicalRegistrationTurnstile, asyncHandler(submitPublicActivityRegistration));
 
 export default router;

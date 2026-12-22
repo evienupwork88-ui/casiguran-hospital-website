@@ -25,6 +25,7 @@ import type {
   DeclineRegistrationInput,
   FollowUpParticipantInput,
   RegistrationInput,
+  RegistrationRequestInput,
   RegistrationListQuery,
 } from "../validation/medical-activities.schema";
 import { cancelRegistrationSchema, registrationListQuerySchema } from "../validation/medical-activities.schema";
@@ -51,7 +52,9 @@ export async function getPublicActivity(req: Request, res: Response) {
 }
 
 export async function submitPublicActivityRegistration(req: Request, res: Response) {
-  const result = await createPublicMedicalRegistration(paramId(req, "activityId"), req.body as RegistrationInput);
+  const { turnstileToken, ...registration } = req.body as RegistrationRequestInput;
+  void turnstileToken;
+  const result = await createPublicMedicalRegistration(paramId(req, "activityId"), registration);
   res.status(201).json({ item: result });
 }
 

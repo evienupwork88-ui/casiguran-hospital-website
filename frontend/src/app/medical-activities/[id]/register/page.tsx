@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Script from "next/script";
 import { PublicShell } from "@/components/public/site-shell";
 import {
   getPublicMedicalActivity,
@@ -11,6 +12,9 @@ import {
   type RegistrationInput,
 } from "@/lib/api/medical-activities";
 import { getPublicSettings } from "@/lib/api/settings";
+
+const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+const isProduction = process.env.NODE_ENV === "production";
 
 const initialForm = {
   firstName: "",
@@ -29,6 +33,23 @@ const initialForm = {
   privacyAcknowledged: false,
   website: "",
 };
+
+type TurnstileWidgetOptions = {
+  sitekey: string;
+  action: string;
+  callback: (token: string) => void;
+  "expired-callback": () => void;
+  "error-callback": () => void;
+};
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (container: HTMLElement, options: TurnstileWidgetOptions) => string;
+      reset: (widgetId?: string) => void;
+    };
+  }
+}
 
 function calculateAge(value: string): number | null {
   if (!value) return null;
@@ -51,7 +72,36 @@ export default function MedicalActivityRegistrationPage() {
   const [submitError, setSubmitError] = useState("");
   const [reference, setReference] = useState("");
   const [emailNotification, setEmailNotification] = useState<"accepted" | "not_sent" | "not_requested" | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileError, setTurnstileError] = useState("");
+  const turnstileContainerRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
   const age = useMemo(() => calculateAge(form.dateOfBirth), [form.dateOfBirth]);
+
+  const initializeTurnstile = useCallback(() => {
+    if (!turnstileSiteKey || !turnstileContainerRef.current || !window.turnstile || turnstileWidgetIdRef.current) return;
+    turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
+      sitekey: turnstileSiteKey,
+      action: "medical_registration",
+      callback: (token) => {
+        setTurnstileToken(token);
+        setTurnstileError("");
+      },
+      "expired-callback": () => {
+        setTurnstileToken("");
+        setTurnstileError("The security check expired. Please complete it again.");
+      },
+      "error-callback": () => {
+        setTurnstileToken("");
+        setTurnstileError("Security verification is unavailable. Please try again later.");
+      },
+    });
+  }, []);
+
+  const resetTurnstile = useCallback(() => {
+    setTurnstileToken("");
+    if (turnstileWidgetIdRef.current) window.turnstile?.reset(turnstileWidgetIdRef.current);
+  }, []);
 
   useEffect(() => {
     getPublicMedicalActivity(id).then(setActivity).catch((err: unknown) => {
@@ -62,29 +112,67 @@ export default function MedicalActivityRegistrationPage() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!form.privacyAcknowledged) {
-      setSubmitError("Please read and acknowledge the privacy notice.");
-      return;
-    }
-    setIsSubmitting(true);
     setSubmitError("");
+    setIsSubmitting(true);
     try {
-      const result = await submitMedicalActivityRegistration(id, {
-        ...form,
-        sex: form.sex as RegistrationInput["sex"],
-        email: form.email.trim() || undefined,
-        reason: form.reason.trim() || undefined,
-        medicalConcern: form.medicalConcern.trim() || undefined,
-        privacyAcknowledged: true,
-      });
-      setReference(result.reference);
-      setEmailNotification(result.emailNotification);
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Unable to submit registration.");
+      if (!form.privacyAcknowledged) {
+        setSubmitError("Please read and acknowledge the privacy notice.");
+        return;
+      }
+      if (isProduction && !turnstileSiteKey) {
+        setSubmitError("Security verification is not configured. Please contact the hospital.");
+        return;
+      }
+      if (turnstileSiteKey && !turnstileToken) {
+        setSubmitError("Please complete the security check.");
+        return;
+      }
+
+      try {
+        const result = await submitMedicalActivityRegistration(id, {
+          ...form,
+          sex: form.sex as RegistrationInput["sex"],
+          email: form.email.trim() || undefined,
+          reason: form.reason.trim() || undefined,
+          medicalConcern: form.medicalConcern.trim() || undefined,
+          privacyAcknowledged: true,
+          turnstileToken: turnstileSiteKey ? turnstileToken : undefined,
+        });
+        setReference(result.reference);
+        setEmailNotification(result.emailNotification);
+      } catch (err) {
+        setSubmitError(err instanceof Error ? err.message : "Unable to submit registration.");
+      }
     } finally {
       setIsSubmitting(false);
+      resetTurnstile();
     }
   }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    void submit(event);
+  }
+
+  function showTurnstileScriptError() {
+    setTurnstileError("Security verification is unavailable. Please try again later.");
+  }
+
+  const turnstileDisabled = (isProduction && !turnstileSiteKey) || (Boolean(turnstileSiteKey) && !turnstileToken);
+
+  const turnstileWidget = turnstileSiteKey ? (
+    <>
+      <Script
+        src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+        strategy="afterInteractive"
+        onReady={initializeTurnstile}
+        onError={showTurnstileScriptError}
+      />
+      <div ref={turnstileContainerRef} data-action="medical_registration" />
+      {turnstileError ? <p role="alert" className="mt-2 text-sm text-red-700">{turnstileError}</p> : null}
+    </>
+  ) : isProduction ? (
+    <p role="alert" className="text-sm text-red-700">Security verification is not configured. Please contact the hospital.</p>
+  ) : null;
 
   const registrationAvailable = activity?.registrationStatus === "registration_open";
 
@@ -153,7 +241,7 @@ export default function MedicalActivityRegistrationPage() {
                   </fieldset>
 
                   {patientType === "new" ? (
-                    <form onSubmit={(event) => void submit(event)} className="space-y-5 rounded-2xl border border-violet-200 bg-white p-5 shadow-sm sm:p-6">
+                    <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-violet-200 bg-white p-5 shadow-sm sm:p-6">
                       <div>
                         <h2 className="text-xl font-semibold text-slate-900">Patient registration</h2>
                         <p className="mt-1 text-sm text-slate-600">All required information is checked by hospital staff before confirmation.</p>
@@ -214,8 +302,9 @@ export default function MedicalActivityRegistrationPage() {
                         <span>I have read and acknowledge the privacy notice and consent to submit these details for this activity.</span>
                       </label>
                       <label className="sr-only" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={form.website} onChange={(event) => setForm((value) => ({ ...value, website: event.target.value }))} /></label>
+                      {turnstileWidget}
                       {submitError ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{submitError}</p> : null}
-                      <button type="submit" disabled={isSubmitting} className="w-full rounded-xl bg-violet-700 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60 sm:w-auto">{isSubmitting ? "Submitting..." : "Submit for verification"}</button>
+                      <button type="submit" disabled={isSubmitting || turnstileDisabled} className="w-full rounded-xl bg-violet-700 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60 sm:w-auto">{isSubmitting ? "Submitting..." : "Submit for verification"}</button>
                       <p className="text-xs leading-5 text-slate-500">Submitting is not a confirmation. Hospital staff must approve your registration before a slot is secured.</p>
                     </form>
                   ) : null}

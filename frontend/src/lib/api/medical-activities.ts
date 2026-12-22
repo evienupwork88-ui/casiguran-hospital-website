@@ -80,6 +80,7 @@ export type RegistrationInput = {
   eligibilityConfirmed: true;
   privacyAcknowledged: true;
   website?: string;
+  turnstileToken?: string;
 };
 
 async function parseJson<T>(response: Response): Promise<T> {
