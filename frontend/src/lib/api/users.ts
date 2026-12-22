@@ -119,3 +119,19 @@ export async function deactivateUser(id: string, mfaCode: string): Promise<Staff
   const data = await parseJson<{ item: StaffUser }>(response);
   return data.item;
 }
+
+export async function resetUserMfa(id: string, mfaCode: string): Promise<void> {
+  const csrfToken = getCsrfToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (csrfToken) headers["x-csrf-token"] = csrfToken;
+
+  const response = await fetch(`${API_BASE_URL}/api/admin/users/${id}/reset-mfa`, {
+    method: "POST",
+    credentials: "include",
+    headers,
+    body: JSON.stringify({ mfaCode }),
+  });
+  await parseJson<{ success: boolean }>(response);
+}

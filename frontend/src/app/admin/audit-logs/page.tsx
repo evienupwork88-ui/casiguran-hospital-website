@@ -26,6 +26,7 @@ function eventLabel(eventType: AuditLogItem["eventType"]): string {
 }
 
 function actionLabel(action: string): string | null {
+  if (action === "users.mfa_reset" || action === "users.mfa_reset_failed") return "Reset Editor two-factor";
   if (action === "medical-activities.registrations.view") return "Viewed patient records";
   if (action === "medical-activities.registrations.export") return "Exported patient records";
   return null;

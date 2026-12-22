@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { AppError } from "../utils/AppError";
-import { createStaffUser, deactivateStaffUser, listStaffUsers, updateStaffUser } from "../services/users.service";
+import { createStaffUser, deactivateStaffUser, listStaffUsers, resetStaffUserMfa, updateStaffUser } from "../services/users.service";
 import { verifyMfaStepUp } from "../services/mfa.service";
 import { clearLoginFailures, getLoginLock, recordLoginFailure } from "../services/login-throttle.service";
 import type { CreateUserInput, UpdateUserRequestInput } from "../validation/users.schema";
@@ -61,6 +61,23 @@ export async function deactivateAdminUser(req: Request, res: Response) {
   const exceptSessionId = id === req.user.id ? req.session.id : undefined;
   const user = await deactivateStaffUser(id, exceptSessionId);
   res.status(200).json({ item: user });
+}
+
+export async function resetAdminUserMfa(req: Request, res: Response) {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const { mfaCode } = req.body as { mfaCode: string };
+
+  if (!req.user || !req.session) {
+    throw new AppError(401, "Not authenticated", "UNAUTHENTICATED");
+  }
+
+  if (req.user.role !== "admin") {
+    throw new AppError(403, "Only admins can reset staff two-factor enrollment", "FORBIDDEN");
+  }
+
+  await verifyStaffChangeStepUp(req, res, mfaCode);
+  await resetStaffUserMfa(id);
+  res.status(200).json({ success: true });
 }
 
 async function verifyStaffChangeStepUp(req: Request, res: Response, mfaCode: string) {

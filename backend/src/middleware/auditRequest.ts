@@ -11,7 +11,7 @@ const authActions: Record<string, string> = {
   "/api/auth/mfa/verify": "mfa_verified",
 };
 
-function getAuditDetails(req: Request, statusCode: number) {
+export function getAuditDetails(req: Request, statusCode: number) {
   const method = req.method.toUpperCase();
   const route = req.originalUrl.split("?")[0].slice(0, 500);
   const normalizedRoute = route.toLowerCase().replace(/\/+$/, "") || "/";
@@ -34,6 +34,15 @@ function getAuditDetails(req: Request, statusCode: number) {
   }
 
   if (!isAdminRoute) return null;
+
+  if (method === "POST" && /^\/api\/admin\/users\/[^/]+\/reset-mfa$/.test(normalizedRoute)) {
+    return {
+      eventType: statusCode === 401 || statusCode === 403 ? "access_denied" as const : "admin_action" as const,
+      action: statusCode >= 400 ? "users.mfa_reset_failed" : "users.mfa_reset",
+      method,
+      route: normalizedRoute,
+    };
+  }
 
   if (statusCode === 401 || statusCode === 403) {
     return { eventType: "access_denied" as const, action: "admin_access_denied", method, route };

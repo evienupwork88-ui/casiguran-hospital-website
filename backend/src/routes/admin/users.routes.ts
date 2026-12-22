@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createAdminUser, deactivateAdminUser, listAdminUsers, updateAdminUser } from "../../controllers/users.controller";
+import { createAdminUser, deactivateAdminUser, listAdminUsers, resetAdminUserMfa, updateAdminUser } from "../../controllers/users.controller";
 import { requireAuth } from "../../middleware/requireAuth";
 import { requireCsrf } from "../../middleware/requireCsrf";
 import { requireRole } from "../../middleware/requireRole";
@@ -14,5 +14,6 @@ router.get("/", asyncHandler(listAdminUsers));
 router.post("/", requireCsrf, validateBody(createUserSchema), asyncHandler(createAdminUser));
 router.put("/:id", requireCsrf, validateBody(updateUserSchema), asyncHandler(updateAdminUser));
 router.delete("/:id", requireCsrf, validateBody(staffStepUpSchema), asyncHandler(deactivateAdminUser));
+router.post("/:id/reset-mfa", requireCsrf, validateBody(staffStepUpSchema), asyncHandler(resetAdminUserMfa));
 
 export default router;

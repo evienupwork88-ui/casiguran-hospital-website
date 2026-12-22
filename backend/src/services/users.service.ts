@@ -182,6 +182,41 @@ export async function deactivateStaffUser(id: string, exceptSessionId?: string):
   return mapUserRow(data);
 }
 
+export async function resetStaffUserMfa(id: string): Promise<void> {
+  const { data: target, error: targetError } = await supabase
+    .from("admin_users")
+    .select("role")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (targetError) throw new Error(`Failed to load staff user for MFA reset: ${targetError.message}`);
+  if (!target) throw new AppError(404, "User not found", "USER_NOT_FOUND");
+  if (target.role !== "editor") {
+    throw new AppError(409, "Two-factor enrollment can only be reset for Editor accounts.", "MFA_RESET_EDITOR_ONLY");
+  }
+
+  await revokeStaffSessions(id);
+
+  const { error: recoveryCodesError } = await supabase
+    .from("admin_mfa_recovery_codes")
+    .delete()
+    .eq("admin_user_id", id);
+  if (recoveryCodesError) {
+    throw new Error(`Failed to remove MFA recovery codes: ${recoveryCodesError.message}`);
+  }
+
+  const { data, error } = await supabase
+    .from("admin_users")
+    .update({ mfa_enabled: false, mfa_secret_encrypted: null, mfa_last_counter: 0 })
+    .eq("id", id)
+    .eq("role", "editor")
+    .select("id")
+    .maybeSingle();
+
+  if (error) throw new Error(`Failed to reset Editor MFA enrollment: ${error.message}`);
+  if (!data) throw new AppError(404, "User not found", "USER_NOT_FOUND");
+}
+
 async function revokeSessionsAfterAccountChange(userId: string, exceptSessionId?: string): Promise<void> {
   try {
     await revokeStaffSessions(userId, exceptSessionId);

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AdminBadge, AdminButton, AdminCard, AdminEmptyState, AdminModal } from "@/components/admin/ui";
 import { useNotifications } from "@/components/providers/notification-provider";
-import { createUser, deactivateUser, getAdminUsers, updateUser, type StaffUser } from "@/lib/api/users";
+import { createUser, deactivateUser, getAdminUsers, resetUserMfa, updateUser, type StaffUser } from "@/lib/api/users";
 
 const emptyForm = {
   email: "",
@@ -177,6 +177,26 @@ export default function AdminUsersPage() {
     }
   }
 
+  async function handleResetMfa(user: StaffUser) {
+    if (!window.confirm(`Reset two-factor for ${user.fullName}? They will be signed out and must set up an authenticator app again at their next sign-in.`)) return;
+    const mfaCode = window.prompt("Enter the current 6-digit authenticator code to change this staff account.");
+    if (mfaCode === null) return;
+    if (!/^\d{6}$/.test(mfaCode.trim())) {
+      showError("Enter the 6-digit code from your authenticator app.", "Authenticator code required");
+      return;
+    }
+
+    try {
+      await resetUserMfa(user.id, mfaCode.trim());
+      showSuccess("Two-factor reset", "Two-factor reset");
+      await loadUsers();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unable to reset two-factor enrollment.";
+      setListError(message);
+      showError(message, "Unable to reset two-factor");
+    }
+  }
+
   const formFields = (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -276,6 +296,7 @@ export default function AdminUsersPage() {
                             {user.role === "editor" ? (
                               <>
                                 <AdminButton type="button" variant="secondary" onClick={() => void handleToggleStatus(user)}>{user.isActive ? "Disable" : "Enable"}</AdminButton>
+                                <AdminButton type="button" variant="secondary" onClick={() => void handleResetMfa(user)}>Reset two-factor</AdminButton>
                                 <button type="button" onClick={() => void handleDeactivate(user)} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3.5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Deactivate</button>
                               </>
                             ) : null}
@@ -303,6 +324,7 @@ export default function AdminUsersPage() {
                     {user.role === "editor" ? (
                       <>
                         <AdminButton type="button" variant="secondary" onClick={() => void handleToggleStatus(user)}>{user.isActive ? "Disable" : "Enable"}</AdminButton>
+                        <AdminButton type="button" variant="secondary" onClick={() => void handleResetMfa(user)}>Reset two-factor</AdminButton>
                         <button type="button" onClick={() => void handleDeactivate(user)} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3.5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Deactivate</button>
                       </>
                     ) : null}

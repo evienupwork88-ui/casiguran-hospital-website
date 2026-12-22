@@ -228,6 +228,8 @@ SET revoked_at = now()
 WHERE admin_user_id = '<verified-admin-user-uuid>' AND revoked_at IS NULL;
 ```
 
+Editors can now be reset from the Users page by an Admin; this signs the Editor out and requires authenticator setup at the next sign-in.
+
 Database row audit logs contain table, operation, primary-key identity, database role, and changed column names only; they do not store row values or contact-message contents. Existing public tables are covered when migration 0056 is applied. Any future public table must attach `public.audit_public_table_change()` to its `INSERT`, `UPDATE`, and `DELETE` operations in its migration.
 
 Migration 0058 blocks update, delete, and truncate operations on both audit tables for the application, and retains staff IDs in historical request logs when a staff account is removed. New request and database audit events enter a durable archive queue in the same database transaction. Configure all four `R2_*` variables in `backend/.env` to send one checksummed JSON object per event to a private Cloudflare R2 bucket; failed uploads retry with backoff. R2's documented S3 compatibility does not support Object Lock, so this is a separate archive with conditional no-overwrite writes, not a WORM guarantee. Use a dedicated bucket/account and restrict who can access its credentials. Admin notifications show when archiving is disabled or the queue has pending events.

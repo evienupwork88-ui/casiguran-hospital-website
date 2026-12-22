@@ -112,3 +112,30 @@ test("MFA verification failures match normalized paths and log the canonical rou
   assert.equal(audit.route, "/api/auth/mfa/verify");
   assert.equal(audit.status_code, 401);
 });
+
+test("Editor MFA reset success and failure use dedicated audit actions", async () => {
+  const { getAuditDetails } = await import("../src/middleware/auditRequest");
+  const req = {
+    method: "POST",
+    originalUrl: "/api/admin/users/editor-id/reset-mfa?ignored=query",
+  } as Request;
+
+  assert.deepEqual(getAuditDetails(req, 200), {
+    eventType: "admin_action",
+    action: "users.mfa_reset",
+    method: "POST",
+    route: "/api/admin/users/editor-id/reset-mfa",
+  });
+  assert.deepEqual(getAuditDetails(req, 400), {
+    eventType: "admin_action",
+    action: "users.mfa_reset_failed",
+    method: "POST",
+    route: "/api/admin/users/editor-id/reset-mfa",
+  });
+  assert.deepEqual(getAuditDetails(req, 403), {
+    eventType: "access_denied",
+    action: "users.mfa_reset_failed",
+    method: "POST",
+    route: "/api/admin/users/editor-id/reset-mfa",
+  });
+});
