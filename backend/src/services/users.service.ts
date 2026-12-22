@@ -2,6 +2,7 @@ import { supabase } from "../config/supabase";
 import { AppError } from "../utils/AppError";
 import type { CreateUserInput, UpdateUserInput } from "../validation/users.schema";
 import { hashPassword } from "./password-hash.service";
+import { revokeStaffSessions } from "./session.service";
 
 export interface StaffUserRecord {
   id: string;
@@ -88,7 +89,7 @@ export async function createStaffUser(input: CreateUserInput): Promise<StaffUser
   return mapUserRow(data);
 }
 
-export async function updateStaffUser(id: string, input: UpdateUserInput): Promise<StaffUserRecord> {
+export async function updateStaffUser(id: string, input: UpdateUserInput, exceptSessionId?: string): Promise<StaffUserRecord> {
   const payload: Record<string, any> = {};
 
   if (input.email) payload.email = input.email.trim().toLowerCase();
@@ -142,10 +143,14 @@ export async function updateStaffUser(id: string, input: UpdateUserInput): Promi
     throw new AppError(404, "User not found", "USER_NOT_FOUND");
   }
 
+  if (input.password || input.isActive === false) {
+    await revokeSessionsAfterAccountChange(id, exceptSessionId);
+  }
+
   return mapUserRow(data);
 }
 
-export async function deactivateStaffUser(id: string): Promise<StaffUserRecord> {
+export async function deactivateStaffUser(id: string, exceptSessionId?: string): Promise<StaffUserRecord> {
   const { data: current, error: currentError } = await supabase
     .from("admin_users")
     .select("role")
@@ -172,7 +177,22 @@ export async function deactivateStaffUser(id: string): Promise<StaffUserRecord> 
     throw new AppError(404, "User not found", "USER_NOT_FOUND");
   }
 
+  await revokeSessionsAfterAccountChange(id, exceptSessionId);
+
   return mapUserRow(data);
+}
+
+async function revokeSessionsAfterAccountChange(userId: string, exceptSessionId?: string): Promise<void> {
+  try {
+    await revokeStaffSessions(userId, exceptSessionId);
+  } catch (error) {
+    console.error("[staff session revocation failed]", error instanceof Error ? error.message : "Unknown error");
+    throw new AppError(
+      500,
+      "The account was updated, but its active sessions could not be signed out. Repeat the change.",
+      "STAFF_SESSION_REVOCATION_FAILED",
+    );
+  }
 }
 
 function formatFullName(name: {

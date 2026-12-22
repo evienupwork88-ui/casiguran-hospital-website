@@ -159,9 +159,15 @@ export default function AdminUsersPage() {
 
   async function handleDeactivate(user: StaffUser) {
     if (!window.confirm(`Deactivate ${user.fullName}? This action cannot be undone here.`)) return;
+    const mfaCode = window.prompt("Enter the current 6-digit authenticator code to change this staff account.");
+    if (mfaCode === null) return;
+    if (!/^\d{6}$/.test(mfaCode.trim())) {
+      showError("Enter the 6-digit code from your authenticator app.", "Authenticator code required");
+      return;
+    }
 
     try {
-      await deactivateUser(user.id);
+      await deactivateUser(user.id, mfaCode.trim());
       showSuccess("Staff user deactivated.", "Deactivated");
       await loadUsers();
     } catch (err) {

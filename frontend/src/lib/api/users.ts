@@ -98,7 +98,7 @@ export async function updateUser(id: string, input: {
   return data.item;
 }
 
-export async function deactivateUser(id: string): Promise<StaffUser> {
+export async function deactivateUser(id: string, mfaCode: string): Promise<StaffUser> {
   const csrfToken = getCsrfToken();
 
   const headers: Record<string, string> = {
@@ -113,6 +113,7 @@ export async function deactivateUser(id: string): Promise<StaffUser> {
     method: "DELETE",
     credentials: "include",
     headers,
+    body: JSON.stringify({ mfaCode }),
   });
 
   const data = await parseJson<{ item: StaffUser }>(response);

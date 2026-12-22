@@ -37,6 +37,37 @@ export async function updateAdminUser(req: Request, res: Response) {
     throw new AppError(403, "Only admins can update staff accounts", "FORBIDDEN");
   }
 
+  await verifyStaffChangeStepUp(req, res, mfaCode);
+
+  const exceptSessionId = id === req.user.id ? req.session.id : undefined;
+  const user = await updateStaffUser(id, input, exceptSessionId);
+  res.status(200).json({ item: user });
+}
+
+export async function deactivateAdminUser(req: Request, res: Response) {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const { mfaCode } = req.body as { mfaCode: string };
+
+  if (!req.user || !req.session) {
+    throw new AppError(401, "Not authenticated", "UNAUTHENTICATED");
+  }
+
+  if (req.user.role !== "admin") {
+    throw new AppError(403, "Only admins can deactivate staff accounts", "FORBIDDEN");
+  }
+
+  await verifyStaffChangeStepUp(req, res, mfaCode);
+
+  const exceptSessionId = id === req.user.id ? req.session.id : undefined;
+  const user = await deactivateStaffUser(id, exceptSessionId);
+  res.status(200).json({ item: user });
+}
+
+async function verifyStaffChangeStepUp(req: Request, res: Response, mfaCode: string) {
+  if (!req.user || !req.session) {
+    throw new AppError(401, "Not authenticated", "UNAUTHENTICATED");
+  }
+
   const ipAddress = req.ip ?? "unknown";
   const lockedUntil = await getLoginLock(req.user.email, ipAddress);
   if (lockedUntil && lockedUntil.getTime() > Date.now()) {
@@ -58,21 +89,4 @@ export async function updateAdminUser(req: Request, res: Response) {
   }
 
   await clearLoginFailures(req.user.email, ipAddress);
-  const user = await updateStaffUser(id, input);
-  res.status(200).json({ item: user });
-}
-
-export async function deactivateAdminUser(req: Request, res: Response) {
-  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-
-  if (!req.user) {
-    throw new AppError(401, "Not authenticated", "UNAUTHENTICATED");
-  }
-
-  if (req.user.role !== "admin") {
-    throw new AppError(403, "Only admins can deactivate staff accounts", "FORBIDDEN");
-  }
-
-  const user = await deactivateStaffUser(id);
-  res.status(200).json({ item: user });
 }

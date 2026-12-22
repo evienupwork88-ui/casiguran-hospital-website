@@ -21,6 +21,10 @@ export const updateUserSchema = z.object({
   password: z.string().min(12, "Password must be at least 12 characters long").max(128, "Password must be 128 characters or less").optional(),
 }).strict();
 
+export const staffStepUpSchema = z.object({
+  mfaCode: z.string().regex(/^\d{6}$/, "Enter the 6-digit authenticator code"),
+}).strict();
+
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserRequestInput = z.infer<typeof updateUserSchema>;
 export type UpdateUserInput = Omit<UpdateUserRequestInput, "mfaCode">;

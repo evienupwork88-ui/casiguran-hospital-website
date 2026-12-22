@@ -118,3 +118,18 @@ export async function revokeSession(rawToken: string): Promise<void> {
     .update({ revoked_at: new Date().toISOString() })
     .eq("token_hash", tokenHash);
 }
+
+export async function revokeStaffSessions(userId: string, exceptSessionId?: string): Promise<void> {
+  let query = supabase
+    .from("sessions")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("admin_user_id", userId)
+    .is("revoked_at", null);
+
+  if (exceptSessionId) query = query.neq("id", exceptSessionId);
+
+  const { error } = await query;
+  if (error) {
+    throw new Error(`Failed to revoke staff sessions: ${error.message}`);
+  }
+}
