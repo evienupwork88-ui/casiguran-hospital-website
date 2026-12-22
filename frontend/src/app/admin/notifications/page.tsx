@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AdminBadge, AdminButton, AdminCard, AdminEmptyState } from "@/components/admin/ui";
 import { ChangeRequestSummary } from "@/components/admin/change-request-summary";
 import {
   approveAndApplyChangeRequest,
@@ -143,34 +144,34 @@ export default function AdminNotificationsPage() {
 
   return (
     <AdminShell title="Notifications" user={user ?? undefined}>
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-xl font-semibold text-slate-900">Notification center</h2>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-slate-600">Review approvals and security alerts relevant to your role.</p>
-            <button type="button" disabled={isMarkingAllRead || unreadCount === 0} onClick={() => void markAllAsRead()} className="rounded-lg border border-violet-200 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50">
-              {isMarkingAllRead ? "Marking as read..." : "Mark all as read"}
-            </button>
-          </div>
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm leading-6 text-slate-600">Review approvals and security alerts relevant to your role.</p>
+          <AdminButton type="button" variant="secondary" disabled={isMarkingAllRead || unreadCount === 0} onClick={() => void markAllAsRead()}>
+            {isMarkingAllRead ? "Marking as read..." : "Mark all as read"}
+          </AdminButton>
         </div>
         {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div> : null}
-        {isLoading ? <div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-slate-600">Loading notifications...</div> : null}
+        {isLoading ? <AdminCard role="status" className="text-slate-600">Loading notifications...</AdminCard> : null}
 
         {!isLoading && user?.role === "admin" ? (
-          <>
+          <div className="space-y-6">
             <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-lg font-semibold text-slate-900">Editor change requests <span className="text-sm font-normal text-slate-500">({summary?.pendingRequestCount ?? 0} pending)</span></h3>
-                <button type="button" onClick={() => void reload()} className="text-sm font-semibold text-violet-800 hover:underline">Refresh</button>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold text-slate-900">Editor change requests <span className="text-sm font-normal text-slate-500">({summary?.pendingRequestCount ?? 0} pending)</span></h2>
+                <AdminButton type="button" variant="secondary" onClick={() => void reload()}>Refresh</AdminButton>
               </div>
               {requests.length ? requests.map((item) => (
-                <article key={item.id} className="space-y-3 rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
+                <AdminCard key={item.id} className="space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h4 className="font-semibold text-slate-900">{item.resource} · {item.action}</h4>
-                      <p className="mt-1 text-sm text-slate-600">{isAfterReadThrough(item.createdAt, summary?.notificationReadThrough ?? null) ? "Unread" : "Read"} · Requested by {item.requesterName} · {formatDate(item.createdAt)}</p>
+                      <h3 className="font-semibold text-slate-900">{item.resource} · {item.action}</h3>
+                      <p className="mt-1 text-sm text-slate-600">Requested by {item.requesterName} · {formatDate(item.createdAt)}</p>
+                      <AdminBadge variant={isAfterReadThrough(item.createdAt, summary?.notificationReadThrough ?? null) ? "warning" : "neutral"} className="mt-2">
+                        {isAfterReadThrough(item.createdAt, summary?.notificationReadThrough ?? null) ? "Unread" : "Read"}
+                      </AdminBadge>
                     </div>
-                    <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold capitalize text-amber-900">{item.status}</span>
+                    <AdminBadge variant={item.status === "pending" ? "warning" : item.status === "rejected" ? "danger" : "neutral"}>{item.status}</AdminBadge>
                   </div>
                   <ChangeRequestSummary item={item} />
                   {item.applicationError ? <p role="alert" className="text-sm text-red-700">{item.applicationError}</p> : null}
@@ -178,61 +179,62 @@ export default function AdminNotificationsPage() {
                     <button type="button" disabled={busyId === item.id} onClick={() => void approve(item.id)} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60">
                       {busyId === item.id ? "Applying..." : item.status === "approved" ? "Retry apply" : "Approve & apply"}
                     </button>
-                    {item.status === "pending" ? <button type="button" disabled={busyId === item.id} onClick={() => void reject(item.id)} className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60">Reject</button> : null}
+                    {item.status === "pending" ? <button type="button" disabled={busyId === item.id} onClick={() => void reject(item.id)} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3.5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50">Reject</button> : null}
                   </div>
-                </article>
-              )) : <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">No pending editor requests.</p>}
+                </AdminCard>
+              )) : <AdminEmptyState title="No pending editor requests" />}
             </section>
 
             <section className="space-y-3">
-              <h3 className="text-lg font-semibold text-slate-900">Security alerts <span className="text-sm font-normal text-slate-500">({summary?.securityAlertCount ?? 0} in the last 24 hours)</span></h3>
-              {summary?.securityAlerts.length ? summary.securityAlerts.map((alert) => (
-                <article key={alert.id} className="rounded-2xl border border-red-200 bg-white p-5">
-                  <h4 className="font-semibold text-slate-900">{alert.title}</h4>
-                  <p className="mt-1 text-sm leading-6 text-slate-700">{alert.summary}</p>
-                  <p className="mt-2 text-xs font-semibold text-slate-500">{isAfterReadThrough(alert.createdAt, summary.notificationReadThrough) ? "Unread" : "Read"}</p>
-                  <p className="mt-2 text-xs text-slate-500">IP {alert.sourceIp} · {alert.eventCount} events · {formatDate(alert.createdAt)}</p>
-                  <Link href="/admin/audit-logs" className="mt-3 inline-block text-sm font-semibold text-violet-800 hover:underline">Review audit history</Link>
-                </article>
-              )) : <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">No recent security alerts.</p>}
+              <h2 className="text-lg font-semibold text-slate-900">Security alerts <span className="text-sm font-normal text-slate-500">({summary?.securityAlertCount ?? 0} in the last 24 hours)</span></h2>
+              {summary?.securityAlerts.length ? summary.securityAlerts.map((alert) => {
+                const unread = isAfterReadThrough(alert.createdAt, summary.notificationReadThrough);
+                return (
+                  <AdminCard key={alert.id} className="space-y-2">
+                    <h3 className="font-semibold text-slate-900">{alert.title}</h3>
+                    <p className="text-sm leading-6 text-slate-700">{alert.summary}</p>
+                    <AdminBadge variant={unread ? "warning" : "neutral"}>{unread ? "Unread" : "Read"}</AdminBadge>
+                    <p className="text-xs text-slate-500">IP {alert.sourceIp} · {alert.eventCount} events · {formatDate(alert.createdAt)}</p>
+                    <Link href="/admin/audit-logs" className="inline-block text-sm font-semibold text-violet-800 hover:underline">Review audit history</Link>
+                  </AdminCard>
+                );
+              }) : <AdminEmptyState title="No recent security alerts" />}
             </section>
 
-            <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">
-              <h3 className="font-semibold">Email and security service status</h3>
+            <AdminCard className="bg-amber-50 text-sm text-amber-950">
+              <h2 className="font-semibold">Email and security service status</h2>
               <p className="mt-2">{summary?.approvalEmailEnabled ? "Editor change-request email is configured." : "Editor change-request email is not configured; requests remain in this console."}</p>
               {summary && summary.pendingApprovalEmailCount > 0 ? <p className="mt-1">{summary.pendingApprovalEmailCount} Editor approval email(s) queued or retrying.</p> : null}
               <p className="mt-2">{summary?.securityAlertEmailEnabled ? "Security alert email is configured." : "Security alert email is not configured; alerts remain in this console."}</p>
               {summary && summary.pendingEmailCount > 0 ? <p className="mt-1">{summary.pendingEmailCount} security alert email(s) queued or retrying.</p> : null}
               {summary?.auditArchiveEnabled ? <p className="mt-1">{summary.pendingArchiveCount} audit event(s) awaiting archive upload or retry.</p> : <p className="mt-1">R2 audit archive is disabled.</p>}
-            </section>
-          </>
+            </AdminCard>
+          </div>
         ) : null}
 
         {!isLoading && user?.role === "editor" ? (
           <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-lg font-semibold text-slate-900">Rejected change requests <span className="text-sm font-normal text-slate-500">({summary?.rejectedChangeRequestUnreadCount ?? 0} unread)</span></h3>
-              <button type="button" onClick={() => void reload()} className="text-sm font-semibold text-violet-800 hover:underline">Refresh</button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-slate-900">Rejected change requests <span className="text-sm font-normal text-slate-500">({summary?.rejectedChangeRequestUnreadCount ?? 0} unread)</span></h2>
+              <AdminButton type="button" variant="secondary" onClick={() => void reload()}>Refresh</AdminButton>
             </div>
             {rejectedRequests.length ? rejectedRequests.map((item) => (
-              <article key={item.id} className={`space-y-3 rounded-2xl border bg-white p-5 shadow-sm ${item.requesterReadAt ? "border-slate-200" : "border-red-300"}`}>
+              <AdminCard key={item.id} className={`space-y-3 ${item.requesterReadAt ? "" : "!border-red-300"}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h4 className="font-semibold text-slate-900">{item.resource} · {item.action}</h4>
+                    <h3 className="font-semibold text-slate-900">{item.resource} · {item.action}</h3>
                     <p className="mt-1 text-sm text-slate-600">Rejected {formatDate(item.decidedAt ?? item.createdAt)}</p>
                   </div>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.requesterReadAt ? "bg-slate-100 text-slate-600" : "bg-red-100 text-red-800"}`}>
-                    {item.requesterReadAt ? "Read" : "Unread"}
-                  </span>
+                  <AdminBadge variant={item.requesterReadAt ? "neutral" : "danger"}>{item.requesterReadAt ? "Read" : "Unread"}</AdminBadge>
                 </div>
                 {item.rejectionReason ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900"><strong>Admin’s reason:</strong> {item.rejectionReason}</p> : <p className="text-sm text-slate-600">No rejection reason was provided.</p>}
                 <details>
                   <summary className="cursor-pointer text-sm font-semibold text-violet-800">View your submitted change</summary>
                   <ChangeRequestSummary item={item} />
                 </details>
-                {!item.requesterReadAt ? <button type="button" disabled={busyId === item.id} onClick={() => void markAsRead(item)} className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60">Mark as read</button> : null}
-              </article>
-            )) : <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">No rejected change requests.</p>}
+                {!item.requesterReadAt ? <AdminButton type="button" disabled={busyId === item.id} onClick={() => void markAsRead(item)}>Mark as read</AdminButton> : null}
+              </AdminCard>
+            )) : <AdminEmptyState title="No rejected change requests" />}
           </section>
         ) : null}
       </div>
