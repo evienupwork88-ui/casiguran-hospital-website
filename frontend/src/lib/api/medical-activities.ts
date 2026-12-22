@@ -1,4 +1,4 @@
-import { getCsrfToken } from "./auth";
+import { ApiRequestError, getCsrfToken } from "./auth";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -84,7 +84,7 @@ export type RegistrationInput = {
 
 async function parseJson<T>(response: Response): Promise<T> {
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(data?.error?.message ?? "Medical activities request failed.");
+  if (!response.ok) throw new ApiRequestError(data?.error?.message ?? "Medical activities request failed.", response.status);
   return data as T;
 }
 

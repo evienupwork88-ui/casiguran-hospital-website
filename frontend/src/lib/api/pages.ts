@@ -1,5 +1,5 @@
 import { appendImageAttributions } from "@/lib/image-attribution";
-import { getCsrfToken } from "./auth";
+import { ApiRequestError, getCsrfToken } from "./auth";
 
 export type PageItem = {
   id: string;
@@ -18,7 +18,7 @@ async function parseJson<T>(response: Response): Promise<T> {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(data?.error?.message ?? "Request failed");
+    throw new ApiRequestError(data?.error?.message ?? "Request failed", response.status);
   }
 
   return data as T;

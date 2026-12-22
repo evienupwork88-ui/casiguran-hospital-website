@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AdminBadge, AdminButton, AdminCard, AdminEmptyState } from "@/components/admin/ui";
 import { useNotifications } from "@/components/providers/notification-provider";
 import { ApiRequestError, getMe, logout, type AuthUser } from "@/lib/api/auth";
 import { getAdminAnnouncements, type AnnouncementItem } from "@/lib/api/announcements";
 import { getAdminDocuments, type DocumentItem } from "@/lib/api/documents";
 import { getAdminEvents, type EventItem } from "@/lib/api/events";
+import { getAdminMedicalSummary } from "@/lib/api/medical-activities";
 import { getAdminNews, type NewsItem } from "@/lib/api/news";
 import { getAdminPages, type PageItem } from "@/lib/api/pages";
 
@@ -16,7 +18,6 @@ type DashboardStat = {
   label: string;
   count: number;
   href: string;
-  accent: string;
   meta: string;
 };
 
@@ -28,6 +29,12 @@ type RecentItem = {
   updatedAt: string | null;
 };
 
+type MedicalSummary = Awaited<ReturnType<typeof getAdminMedicalSummary>>;
+
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
 export default function AdminDashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -35,6 +42,12 @@ export default function AdminDashboardPage() {
   const [stats, setStats] = useState<DashboardStat[]>([]);
   const [recentItems, setRecentItems] = useState<RecentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [contentError, setContentError] = useState("");
+  const [contentRetry, setContentRetry] = useState(0);
+  const [medicalSummary, setMedicalSummary] = useState<MedicalSummary | null>(null);
+  const [isSummaryLoading, setIsSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState("");
+  const [summaryRetry, setSummaryRetry] = useState(0);
   const [userError, setUserError] = useState("");
   const { showSuccess, showError } = useNotifications();
 
@@ -53,13 +66,17 @@ export default function AdminDashboardPage() {
       }
     }
 
-    loadUser();
+    void loadUser();
   }, [router]);
 
   useEffect(() => {
     if (!user) return;
+    let isCurrent = true;
 
-    async function loadDashboardData() {
+    async function loadDashboardContent() {
+      setIsLoading(true);
+      setContentError("");
+
       try {
         const [news, announcements, events, documents, pages] = await Promise.all([
           getAdminNews(),
@@ -70,24 +87,24 @@ export default function AdminDashboardPage() {
         ]);
 
         const nextStats: DashboardStat[] = [
-          { label: "News and Updates", count: news.length + announcements.length, href: "/admin/news", accent: "violet", meta: "Public posts and notices" },
-          { label: "Events", count: events.length, href: "/admin/events", accent: "sky", meta: "Upcoming activities" },
-          { label: "Documents", count: documents.length, href: "/admin/documents", accent: "slate", meta: "Reports and files" },
-          { label: "Pages", count: pages.length, href: "/admin/pages", accent: "purple", meta: "Institutional pages" },
+          { label: "News and updates", count: news.length + announcements.length, href: "/admin/news", meta: "Public posts and notices" },
+          { label: "Events", count: events.length, href: "/admin/events", meta: "Upcoming activities" },
+          { label: "Documents", count: documents.length, href: "/admin/documents", meta: "Reports and files" },
+          { label: "Pages", count: pages.length, href: "/admin/pages", meta: "Institutional pages" },
         ];
 
         const combined: RecentItem[] = [
           ...news.map((item: NewsItem) => ({
             id: `news-${item.id}`,
             title: item.title,
-            section: "News and Updates",
+            section: "News and updates",
             href: "/admin/news",
             updatedAt: item.updatedAt ?? item.publishedAt ?? null,
           })),
           ...announcements.map((item: AnnouncementItem) => ({
             id: `announcement-${item.id}`,
             title: item.title,
-            section: "News and Updates",
+            section: "News and updates",
             href: "/admin/news",
             updatedAt: item.updatedAt ?? item.publishAt ?? null,
           })),
@@ -118,9 +135,11 @@ export default function AdminDashboardPage() {
           return second - first;
         }).slice(0, 5);
 
+        if (!isCurrent) return;
         setStats(nextStats);
         setRecentItems(combined);
       } catch (error) {
+        if (!isCurrent) return;
         if (error instanceof ApiRequestError && error.status === 401) {
           router.replace("/admin/login");
           return;
@@ -128,13 +147,48 @@ export default function AdminDashboardPage() {
 
         setStats([]);
         setRecentItems([]);
+        setContentError(errorMessage(error, "Unable to load dashboard content. Please try again."));
       } finally {
-        setIsLoading(false);
+        if (isCurrent) setIsLoading(false);
       }
     }
 
-    loadDashboardData();
-  }, [router, user]);
+    void loadDashboardContent();
+    return () => {
+      isCurrent = false;
+    };
+  }, [router, user, contentRetry]);
+
+  useEffect(() => {
+    if (!user) return;
+    let isCurrent = true;
+
+    async function loadMedicalSummary() {
+      setIsSummaryLoading(true);
+      setSummaryError("");
+      setMedicalSummary(null);
+
+      try {
+        const summary = await getAdminMedicalSummary();
+        if (isCurrent) setMedicalSummary(summary);
+      } catch (error) {
+        if (!isCurrent) return;
+        if (error instanceof ApiRequestError && error.status === 401) {
+          router.replace("/admin/login");
+          return;
+        }
+
+        setSummaryError(errorMessage(error, "Unable to load pending registrations."));
+      } finally {
+        if (isCurrent) setIsSummaryLoading(false);
+      }
+    }
+
+    void loadMedicalSummary();
+    return () => {
+      isCurrent = false;
+    };
+  }, [router, user, summaryRetry]);
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -161,122 +215,155 @@ export default function AdminDashboardPage() {
 
   return (
     <AdminShell title="Dashboard" user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut}>
-      <div className="space-y-8">
-        <section className="overflow-hidden rounded-[28px] border border-violet-200 bg-white shadow-[0_18px_45px_rgba(91,33,182,0.06)]">
-          <div className="relative min-h-[220px] overflow-hidden bg-slate-200">
+      <div className="space-y-5">
+        <AdminCard className="overflow-hidden p-0">
+          <div className="relative min-h-[110px] overflow-hidden bg-slate-200 md:min-h-[140px]">
             <div
               className="absolute inset-0 bg-cover bg-center"
               style={{ backgroundImage: "url('/cdh-hero.jpg')" }}
             />
             <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(24,15,55,0.95)_0%,rgba(46,16,101,0.78)_48%,rgba(46,16,101,0.28)_100%)]" />
 
-            <div className="relative flex min-h-[220px] items-center justify-between gap-4 p-6 md:p-8">
-              <div className="max-w-lg">
-                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-white">Casiguran District Hospital</p>
-                <h2 className="image-overlay-heading mt-3 text-2xl font-semibold tracking-[-0.03em] md:text-4xl">Hospital administration dashboard</h2>
-                <p className="mt-3 max-w-md text-sm leading-6 text-white md:text-base">
-                  Maintain the hospital website, public updates, department pages, reports, and institutional pages from one place.
+            <div className="relative flex min-h-[110px] items-center p-4 md:min-h-[140px] md:px-8">
+              <div className="max-w-full">
+                <p className="text-xs font-semibold text-white">Casiguran District Hospital</p>
+                <h2 className="image-overlay-heading mt-1 text-2xl font-semibold tracking-[-0.03em] md:text-4xl">Hospital administration dashboard</h2>
+                <p className="mt-2 hidden text-sm text-white md:block md:whitespace-nowrap">
+                  Manage hospital updates, services, documents, and website pages.
                 </p>
               </div>
             </div>
           </div>
-        </section>
+        </AdminCard>
 
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-700">Overview</p>
-              <h3 className="mt-2 text-xl font-semibold text-slate-900">Content summary</h3>
-            </div>
-            <span className="text-sm text-slate-500">{isLoading ? "Syncing data..." : "Updated"}</span>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {isLoading ? (
-              Array.from({ length: 6 }).map((_, index) => (
-                <div key={index} className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm animate-pulse">
-                  <div className="h-3 w-20 rounded bg-slate-200" />
-                  <div className="mt-4 h-8 w-14 rounded bg-slate-200" />
-                  <div className="mt-4 h-3 w-28 rounded bg-slate-200" />
-                </div>
-              ))
-            ) : stats.length === 0 ? (
-              <div className="md:col-span-2 xl:col-span-3 rounded-[24px] border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">
-                No content data is available yet. Use the admin sections to add content.
+        <section className="grid gap-4 lg:grid-cols-2">
+          <AdminCard className="flex flex-col justify-between gap-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Pending registrations</h2>
+                {isSummaryLoading ? (
+                  <p role="status" className="mt-3 text-sm text-slate-600">Loading summary...</p>
+                ) : summaryError ? (
+                  <p role="alert" className="mt-3 text-sm text-red-700">{summaryError}</p>
+                ) : medicalSummary ? (
+                  <>
+                    <p className="mt-2 text-3xl font-semibold tabular-nums text-slate-900">{medicalSummary.pendingRegistrations}</p>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {medicalSummary.pendingRegistrations === 0
+                        ? "No registrations are waiting for review."
+                        : "Registrations are waiting for review."}
+                    </p>
+                  </>
+                ) : null}
               </div>
-            ) : (
-              stats.map((stat) => (
-                <div key={stat.label} className="border border-[var(--gold-400)]/60 bg-white p-5 shadow-[0_10px_24px_rgba(37,27,88,0.04)]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">{stat.label}</p>
-                      <p className="mt-4 text-3xl font-semibold tracking-[-0.06em] text-slate-900">{stat.count}</p>
-                    </div>
-                    <span className="border border-[var(--gold-400)] bg-violet-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--gold-700)]">
-                      {stat.meta}
-                    </span>
-                  </div>
+              {!isSummaryLoading && !summaryError && medicalSummary ? (
+                <AdminBadge variant={medicalSummary.pendingRegistrations > 0 ? "warning" : "success"}>
+                  {medicalSummary.pendingRegistrations > 0 ? "Review needed" : "Up to date"}
+                </AdminBadge>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {summaryError ? (
+                <AdminButton type="button" variant="secondary" onClick={() => setSummaryRetry((value) => value + 1)}>
+                  Try again
+                </AdminButton>
+              ) : null}
+              <Link href="/admin/medical-activities" className="text-sm font-semibold text-violet-700 hover:text-violet-900">
+                Review registrations
+              </Link>
+            </div>
+          </AdminCard>
 
-                  <div className="mt-5 flex items-center justify-between border-t border-slate-200/80 pt-4">
-                    <span className="text-sm text-slate-600">{stat.count === 0 ? "Empty" : "Ready"}</span>
-                    <Link href={stat.href} className="text-sm font-semibold text-violet-700 hover:text-violet-800">
-                      View all →
-                    </Link>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+          <AdminCard>
+            <h2 className="text-base font-semibold text-slate-900">Quick actions</h2>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href="/admin/news" className="inline-flex min-h-9 items-center rounded-lg border border-violet-200 px-3.5 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50">
+                Create news or update
+              </Link>
+              <Link href="/admin/events" className="inline-flex min-h-9 items-center rounded-lg border border-violet-200 px-3.5 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50">
+                Create event
+              </Link>
+              <Link href="/admin/documents" className="inline-flex min-h-9 items-center rounded-lg border border-violet-200 px-3.5 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50">
+                Upload document
+              </Link>
+            </div>
+          </AdminCard>
         </section>
 
-        <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-          <div className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-[0_18px_45px_rgba(91,33,182,0.05)]">
-            <div className="mb-5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-700">Quick actions</p>
-              <h3 className="mt-2 text-xl font-semibold text-slate-900">Create and update</h3>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Link href="/admin/news" className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-left transition hover:border-violet-300 hover:bg-violet-100">
-                <p className="text-sm font-semibold text-violet-900">Create News or Update</p>
-              </Link>
-              <Link href="/admin/events" className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-left transition hover:border-violet-300 hover:bg-violet-100">
-                <p className="text-sm font-semibold text-violet-900">Create Event</p>
-              </Link>
-              <Link href="/admin/documents" className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-left transition hover:border-violet-300 hover:bg-violet-100">
-                <p className="text-sm font-semibold text-violet-900">Upload Document</p>
-              </Link>
-            </div>
+        <section aria-labelledby="dashboard-content-title">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 id="dashboard-content-title" className="text-lg font-semibold text-slate-900">Content summary</h2>
+            <span className="text-sm text-slate-500">{isLoading ? "Loading..." : contentError ? "" : "Updated"}</span>
           </div>
 
-          <div className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-[0_18px_45px_rgba(91,33,182,0.05)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-700">Recently updated</p>
-            <div className="mt-5 space-y-3">
-              {recentItems.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-600">
-                  No recent content updates yet.
+          {contentError ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              <p>{contentError}</p>
+              <AdminButton type="button" variant="secondary" onClick={() => setContentRetry((value) => value + 1)}>
+                Try again
+              </AdminButton>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {isLoading ? (
+                Array.from({ length: 4 }).map((_, index) => (
+                  <AdminCard key={index} role="status" className="animate-pulse">
+                    <div className="h-3 w-24 rounded bg-slate-200" />
+                    <div className="mt-4 h-8 w-14 rounded bg-slate-200" />
+                    <div className="mt-4 h-3 w-32 rounded bg-slate-200" />
+                  </AdminCard>
+                ))
+              ) : stats.length === 0 ? (
+                <div className="sm:col-span-2 xl:col-span-4">
+                  <AdminEmptyState title="No content data is available yet" description="Use the admin sections to add content." />
                 </div>
               ) : (
-                recentItems.map((item) => (
-                  <div key={`${item.section}-${item.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <div>
-                      <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-violet-700">{item.section}</p>
-                      <p className="mt-1 text-sm font-medium text-slate-900">{item.title}</p>
+                stats.map((stat) => (
+                  <AdminCard key={stat.label} className="flex min-h-40 flex-col justify-between">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-slate-600">{stat.label}</p>
+                        <p className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-slate-900">{stat.count}</p>
+                      </div>
+                      <AdminBadge variant="brand">{stat.meta}</AdminBadge>
                     </div>
-
-                    <div className="text-right">
-                      <p className="text-xs text-slate-500">
-                        {item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : "No date"}
-                      </p>
-                      <Link href={item.href} className="mt-1 inline-block text-xs font-semibold text-violet-700 hover:text-violet-800">
-                        View
+                    <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3">
+                      <span className="text-sm text-slate-600">{stat.count === 0 ? "No items yet" : "Content available"}</span>
+                      <Link href={stat.href} className="text-sm font-semibold text-violet-700 hover:text-violet-900">
+                        View all
                       </Link>
                     </div>
-                  </div>
+                  </AdminCard>
                 ))
               )}
             </div>
-          </div>
+          )}
+        </section>
+
+        <section aria-labelledby="dashboard-recent-title">
+          <h2 id="dashboard-recent-title" className="mb-3 text-lg font-semibold text-slate-900">Recently updated</h2>
+          {isLoading ? (
+            <AdminCard role="status" className="text-sm text-slate-600">Loading recent updates...</AdminCard>
+          ) : contentError ? null : recentItems.length === 0 ? (
+            <AdminEmptyState title="No recent content updates yet." />
+          ) : (
+            <AdminCard className="divide-y divide-slate-100 p-0">
+              {recentItems.map((item) => (
+                <div key={`${item.section}-${item.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                  <div className="min-w-0">
+                    <AdminBadge variant="brand">{item.section}</AdminBadge>
+                    <p className="mt-1 break-words text-sm font-medium text-slate-900">{item.title}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <p className="text-xs text-slate-500">
+                      {item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : "No date"}
+                    </p>
+                    <Link href={item.href} className="text-sm font-semibold text-violet-700 hover:text-violet-900">View</Link>
+                  </div>
+                </div>
+              ))}
+            </AdminCard>
+          )}
         </section>
       </div>
     </AdminShell>

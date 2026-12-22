@@ -1,4 +1,4 @@
-import { getCsrfToken } from "./auth";
+import { ApiRequestError, getCsrfToken } from "./auth";
 import { createContentRequest } from "./content-request";
 
 export type NewsItem = {
@@ -23,11 +23,7 @@ async function parseJson<T>(response: Response): Promise<T> {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const error = new Error(data?.error?.message ?? "Request failed") as Error & {
-      status?: number;
-    };
-    error.status = response.status;
-    throw error;
+    throw new ApiRequestError(data?.error?.message ?? "Request failed", response.status);
   }
 
   return data as T;
