@@ -201,7 +201,7 @@ export default function AdminNotificationsPage() {
               }) : <AdminEmptyState title="No recent security alerts" />}
             </section>
 
-            <AdminCard className="bg-amber-50 text-sm text-amber-950">
+            <AdminCard className="!border-amber-200 !bg-amber-50 text-sm text-amber-950">
               <h2 className="font-semibold">Email and security service status</h2>
               <p className="mt-2">{summary?.approvalEmailEnabled ? "Editor change-request email is configured." : "Editor change-request email is not configured; requests remain in this console."}</p>
               {summary && summary.pendingApprovalEmailCount > 0 ? <p className="mt-1">{summary.pendingApprovalEmailCount} Editor approval email(s) queued or retrying.</p> : null}

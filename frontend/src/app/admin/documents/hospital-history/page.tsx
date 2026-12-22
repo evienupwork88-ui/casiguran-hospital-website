@@ -136,16 +136,16 @@ export default function AdminHospitalHistoryPage() {
             <form onSubmit={saveContent}>
               <h2 className="mb-5 text-lg font-semibold text-slate-900">History content</h2>
               <label className="mb-5 block text-sm font-medium text-slate-700">
-                  Page title
-                  <input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} className={inputClassName} />
+                Page title
+                <input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} className={inputClassName} />
               </label>
               <label className="block text-sm font-medium text-slate-700">
-                  Hospital history story
-                  <textarea required maxLength={20000} value={body} onChange={(event) => setBody(event.target.value)} className={`${inputClassName} min-h-[420px] leading-7`} />
-                  <span className="mt-1 block text-xs font-normal text-slate-500">Separate paragraphs with a blank line.</span>
+                Hospital history story
+                <textarea required maxLength={20000} value={body} onChange={(event) => setBody(event.target.value)} className={`${inputClassName} min-h-[420px] leading-7`} />
+                <span className="mt-1 block text-xs font-normal text-slate-500">Separate paragraphs with a blank line.</span>
               </label>
               <div className="mt-5 flex justify-end">
-                  <AdminButton type="submit" disabled={savingContent}>{savingContent ? "Saving..." : "Save history"}</AdminButton>
+                <AdminButton type="submit" disabled={savingContent}>{savingContent ? "Saving..." : "Save history"}</AdminButton>
               </div>
             </form>
           </AdminCard>
@@ -158,17 +158,17 @@ export default function AdminHospitalHistoryPage() {
                 <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {existingCoverImages.map((image, index) => (
                     <div key={`${image.url}-${index}`} className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={image.url} alt={`Hospital History slideshow photo ${index + 1}`} className="h-28 w-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => void removeCoverImage(index)}
-                      disabled={savingCover || removingCoverIndex !== null}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={image.url} alt={`Hospital History slideshow photo ${index + 1}`} className="h-28 w-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => void removeCoverImage(index)}
+                        disabled={savingCover || removingCoverIndex !== null}
                         className={`${removeButtonClassName} m-2 w-[calc(100%-1rem)]`}
-                    >
-                      {removingCoverIndex === index ? "Removing..." : "Remove"}
-                    </button>
-                  </div>
+                      >
+                        {removingCoverIndex === index ? "Removing..." : "Remove"}
+                      </button>
+                    </div>
                   ))}
                 </div>
               ) : (
@@ -190,8 +190,8 @@ export default function AdminHospitalHistoryPage() {
               {coverPreviews.length ? (
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {coverPreviews.map((url, index) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={url} src={url} alt={`Selected Hospital History photo ${index + 1}`} className="h-24 w-full rounded-lg border border-violet-200 object-cover" />
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={url} src={url} alt={`Selected Hospital History photo ${index + 1}`} className="h-24 w-full rounded-lg border border-violet-200 object-cover" />
                   ))}
                 </div>
               ) : null}

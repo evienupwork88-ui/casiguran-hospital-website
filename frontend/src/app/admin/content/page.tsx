@@ -72,10 +72,10 @@ export default function AdminContentPage() {
           {contentSections.map((section) => {
             const isPatientCare = section.title === "Patient Care";
             return (
-              <AdminCard key={section.title} className={isPatientCare ? "md:col-span-2 xl:col-span-3" : ""}>
+              <AdminCard key={section.title} className={isPatientCare ? "md:col-span-2 xl:col-span-2" : ""}>
                 <h2 className="text-lg font-semibold text-slate-900">{section.title}</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-600">{section.description}</p>
-                <ul className={`mt-4 grid gap-2 ${isPatientCare ? "sm:grid-cols-2 lg:grid-cols-3" : ""}`}>
+                <ul className={`mt-4 grid gap-2 ${isPatientCare ? "sm:grid-cols-2" : ""}`}>
                   {section.links.map((link) => (
                     <li key={link.href + link.label}>
                       <Link href={link.href} className="block rounded-lg border border-violet-200 bg-white px-3 py-2.5 text-sm font-semibold text-violet-800 hover:bg-violet-50">

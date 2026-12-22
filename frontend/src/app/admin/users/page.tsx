@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AdminBadge, AdminButton, AdminCard, AdminEmptyState, AdminModal } from "@/components/admin/ui";
 import { useNotifications } from "@/components/providers/notification-provider";
@@ -30,6 +30,7 @@ export default function AdminUsersPage() {
   const [formError, setFormError] = useState("");
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const authenticatorCodeRef = useRef<HTMLInputElement | null>(null);
   const { showSuccess, showError } = useNotifications();
 
   async function loadUsers() {
@@ -56,6 +57,12 @@ export default function AdminUsersPage() {
       document.body.style.overflow = previousOverflow;
     };
   }, [isModalOpen]);
+
+  useEffect(() => {
+    if (!isModalOpen || !editingUserId) return;
+    const timeout = window.setTimeout(() => authenticatorCodeRef.current?.focus(), 0);
+    return () => window.clearTimeout(timeout);
+  }, [isModalOpen, editingUserId]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -205,7 +212,7 @@ export default function AdminUsersPage() {
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
-              autoFocus
+              ref={authenticatorCodeRef}
               pattern="[0-9]{6}"
               maxLength={6}
               value={form.mfaCode}
