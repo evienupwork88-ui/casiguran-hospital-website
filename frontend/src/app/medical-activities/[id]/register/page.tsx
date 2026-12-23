@@ -47,6 +47,7 @@ declare global {
     turnstile?: {
       render: (container: HTMLElement, options: TurnstileWidgetOptions) => string;
       reset: (widgetId?: string) => void;
+      remove: (widgetId: string) => void;
     };
   }
 }
@@ -74,6 +75,7 @@ export default function MedicalActivityRegistrationPage() {
   const [emailNotification, setEmailNotification] = useState<"accepted" | "not_sent" | "not_requested" | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileError, setTurnstileError] = useState("");
+  const [turnstileScriptReady, setTurnstileScriptReady] = useState(false);
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetIdRef = useRef<string | null>(null);
   const age = useMemo(() => calculateAge(form.dateOfBirth), [form.dateOfBirth]);
@@ -97,6 +99,17 @@ export default function MedicalActivityRegistrationPage() {
       },
     });
   }, []);
+
+  useEffect(() => {
+    if (patientType !== "new" || !turnstileSiteKey || !turnstileScriptReady) return;
+
+    initializeTurnstile();
+    return () => {
+      const widgetId = turnstileWidgetIdRef.current;
+      if (widgetId) window.turnstile?.remove(widgetId);
+      turnstileWidgetIdRef.current = null;
+    };
+  }, [initializeTurnstile, patientType, turnstileScriptReady]);
 
   const resetTurnstile = useCallback(() => {
     setTurnstileToken("");
@@ -164,7 +177,7 @@ export default function MedicalActivityRegistrationPage() {
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         strategy="afterInteractive"
-        onReady={initializeTurnstile}
+        onReady={() => setTurnstileScriptReady(true)}
         onError={showTurnstileScriptError}
       />
       <div ref={turnstileContainerRef} data-action="medical_registration" />
@@ -223,7 +236,10 @@ export default function MedicalActivityRegistrationPage() {
                       <span>Yes, I am a new patient for this medical service.</span>
                     </label>
                     <label className="flex items-start gap-3 py-2 text-sm text-slate-700">
-                      <input type="radio" name="patientType" required checked={patientType === "previously_seen"} onChange={() => setPatientType("previously_seen")} className="mt-1" />
+                      <input type="radio" name="patientType" required checked={patientType === "previously_seen"} onChange={() => {
+                        setTurnstileToken("");
+                        setPatientType("previously_seen");
+                      }} className="mt-1" />
                       <span>No, I have previously consulted at CDH.</span>
                     </label>
                     {patientType === "previously_seen" ? (

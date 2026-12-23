@@ -46,6 +46,7 @@ declare global {
     turnstile?: {
       render: (container: HTMLElement, options: TurnstileWidgetOptions) => string;
       reset: (widgetId?: string) => void;
+      remove: (widgetId: string) => void;
     };
   }
 }
