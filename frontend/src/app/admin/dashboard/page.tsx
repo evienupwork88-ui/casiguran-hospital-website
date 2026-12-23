@@ -216,7 +216,7 @@ export default function AdminDashboardPage() {
   return (
     <AdminShell title="Dashboard" user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut}>
       <div className="space-y-5">
-        <AdminCard className="overflow-hidden p-0">
+        <AdminCard className="overflow-hidden !p-0">
           <div className="relative min-h-[110px] overflow-hidden bg-slate-200 md:min-h-[140px]">
             <div
               className="absolute inset-0 bg-cover bg-center"
@@ -347,7 +347,7 @@ export default function AdminDashboardPage() {
           ) : contentError ? null : recentItems.length === 0 ? (
             <AdminEmptyState title="No recent content updates yet." />
           ) : (
-            <AdminCard className="divide-y divide-slate-100 p-0">
+            <AdminCard className="divide-y divide-slate-100 !p-0">
               {recentItems.map((item) => (
                 <div key={`${item.section}-${item.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
                   <div className="min-w-0">
