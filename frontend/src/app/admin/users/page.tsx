@@ -158,7 +158,8 @@ export default function AdminUsersPage() {
   }
 
   async function handleDeactivate(user: StaffUser) {
-    if (!window.confirm(`Deactivate ${user.fullName}? This action cannot be undone here.`)) return;
+    if (!user.isActive) return;
+    if (!window.confirm(`Deactivate ${user.fullName}? They will be signed out and cannot sign in until you enable the account again.`)) return;
     const mfaCode = window.prompt("Enter the current 6-digit authenticator code to change this staff account.");
     if (mfaCode === null) return;
     if (!/^\d{6}$/.test(mfaCode.trim())) {
@@ -297,7 +298,7 @@ export default function AdminUsersPage() {
                               <>
                                 <AdminButton type="button" variant="secondary" onClick={() => void handleToggleStatus(user)}>{user.isActive ? "Disable" : "Enable"}</AdminButton>
                                 <AdminButton type="button" variant="secondary" onClick={() => void handleResetMfa(user)}>Reset two-factor</AdminButton>
-                                <button type="button" onClick={() => void handleDeactivate(user)} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3.5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Deactivate</button>
+                                <button type="button" onClick={() => void handleDeactivate(user)} disabled={!user.isActive} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3.5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white">Deactivate</button>
                               </>
                             ) : null}
                           </div>
@@ -325,7 +326,7 @@ export default function AdminUsersPage() {
                       <>
                         <AdminButton type="button" variant="secondary" onClick={() => void handleToggleStatus(user)}>{user.isActive ? "Disable" : "Enable"}</AdminButton>
                         <AdminButton type="button" variant="secondary" onClick={() => void handleResetMfa(user)}>Reset two-factor</AdminButton>
-                        <button type="button" onClick={() => void handleDeactivate(user)} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3.5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Deactivate</button>
+                        <button type="button" onClick={() => void handleDeactivate(user)} disabled={!user.isActive} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3.5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white">Deactivate</button>
                       </>
                     ) : null}
                   </div>
