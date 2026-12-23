@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PublicShell } from "@/components/public/site-shell";
 import { getPublicNewsBySlug, type NewsItem } from "@/lib/api/news";
+import { CreditedImage } from "@/components/public/credited-image";
 
 function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return "";
@@ -47,15 +48,12 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ slu
           <div className="mb-5 flex flex-wrap items-center gap-3 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-violet-700">
             <span>News</span>
             <span className="text-slate-400">•</span>
-            <span>{formatDate(article.publishedAt || article.createdAt)}</span>
+            <span>{formatDate(article.displayDate || article.publishedAt || article.createdAt)}</span>
           </div>
 
           {article.coverImageUrl ? (
-            <div className="overflow-hidden rounded-[24px] border border-violet-200 bg-violet-50/60">
-              <div
-                className="h-[260px] bg-cover bg-center md:h-[360px]"
-                style={{ backgroundImage: `url('${article.coverImageUrl}')` }}
-              />
+            <div className="overflow-hidden rounded-[24px] border border-violet-200 bg-slate-100">
+              <CreditedImage src={article.coverImageUrl} alt={`${article.title} cover`} className="block h-auto w-full" />
             </div>
           ) : null}
 

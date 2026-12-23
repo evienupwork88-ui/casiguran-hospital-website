@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Settings } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, X } from "lucide-react";
 
 export type PublicNavItem = {
   href?: string;
@@ -36,90 +36,46 @@ export const publicNavItems: PublicNavItem[] = [
       {
         label: "Corner",
         children: [
-          { href: "/documents?category=policy", label: "Patient Rights" },
+          { href: "/patient-rights", label: "Patient Rights" },
           { href: "/documents?category=policy", label: "Patient's Responsibilities" },
-          { href: "/documents?category=citizens_charter", label: "Citizen's Charter" },
-          { href: "/documents?category=policy", label: "Hospital Policy" },
+          { href: "/hospital-policy", label: "Hospital Policy" },
         ],
       },
-      {
-        label: "Out-Patient Department",
-        children: [
-          { href: "/services", label: "General Information" },
-          { href: "/events", label: "Clinic Schedule" },
-        ],
-      },
-      { href: "/services", label: "Emergency Department" },
+      { href: "/opd", label: "Out-Patient Department" },
+      { href: "/emergency-department", label: "Emergency Department" },
       {
         label: "Clinical Departments",
         children: [
-          { href: "/services", label: "Dental Department" },
-          { href: "/services", label: "Family and Community Medicine" },
-          { href: "/services", label: "Internal Medicine" },
-          { href: "/services", label: "Obstetrics and Gynecology" },
-          { href: "/services", label: "Pediatrics" },
+          { href: "/dental", label: "Dental Department" },
+          { href: "/general-medicine", label: "General Medicine" },
+          { href: "/obstetrics-and-gynecology", label: "Obstetrics and Gynecology" },
+          { href: "/pediatrics", label: "Pediatrics" },
         ],
       },
       {
         label: "Allied Health Professional Service",
         children: [
-          { href: "/services", label: "General Information" },
-          { href: "/services", label: "Health Information Management Department" },
-          { href: "/services", label: "Medical Social Service Department" },
-          { href: "/services", label: "Nutrition and Dietetics Department" },
-          { href: "/services", label: "Pharmacy Department" },
+          { href: "/himd", label: "Health Information Management Department" },
+          { href: "/medical-social-service", label: "Medical Social Service Department" },
+          { href: "/nutrition-and-dietetics", label: "Nutrition and Dietetics Department" },
+          { href: "/pharmacy", label: "Pharmacy Department" },
         ],
       },
       {
         label: "Ancillary Services",
         children: [
-          { href: "/services", label: "Pathology and Laboratories" },
-          { href: "/services", label: "Radiology" },
+          { href: "/pathology-laboratories", label: "Pathology and Laboratories" },
+          { href: "/radiology", label: "Radiology" },
         ],
       },
-      { href: "/services", label: "Rate and Fees" },
-      { href: "/services", label: "Nursing Service" },
+      { href: "/rate-fees", label: "Rate and Fees" },
+      { href: "/billing-claims", label: "Billing and Claims" },
+      { href: "/nursing-service", label: "Nursing Service" },
     ],
   },
-  {
-    label: "Programs",
-    children: [
-      { href: "/services", label: "Public Health Unit" },
-      { href: "/services", label: "Patient Safety" },
-      { href: "/services", label: "Gender and Development" },
-      { href: "/services", label: "Teen Wellness Center" },
-    ],
-  },
-  {
-    label: "Trainings and Research",
-    children: [
-      { href: "/documents", label: "Training" },
-      { href: "/documents", label: "Research" },
-    ],
-  },
-  {
-    label: "Procurement",
-    children: [
-      { href: "/documents", label: "BAC Resolution" },
-      { href: "/documents", label: "Bid Bulletin" },
-      { href: "/documents", label: "Bidding Documents" },
-      { href: "/documents", label: "Consignment" },
-      { href: "/documents", label: "Contract Agreement" },
-      { href: "/documents", label: "Invitation to Bid" },
-      { href: "/documents", label: "Notice of Award" },
-      { href: "/documents", label: "Notice to Proceed" },
-      { href: "/documents", label: "Pre-Bid Minutes" },
-      { href: "/documents", label: "Purchase Order" },
-      { href: "/documents", label: "Request for Quotation" },
-    ],
-  },
-  {
-    label: "News and Updates",
-    children: [
-      { href: "/news", label: "CDH News" },
-      { href: "/news", label: "CDH Updates" },
-    ],
-  },
+  { href: "/medical-activities", label: "Medical Activities" },
+  { href: "/trainings", label: "Trainings" },
+  { href: "/news", label: "News and Updates" },
   {
     label: "Data Privacy",
     children: [
@@ -128,7 +84,6 @@ export const publicNavItems: PublicNavItem[] = [
     ],
   },
   { href: "/contact", label: "Contacts" },
-  { href: "/admin/dashboard", label: "Admin Console" },
 ];
 
 function isActive(pathname: string, item: PublicNavItem) {
@@ -136,16 +91,12 @@ function isActive(pathname: string, item: PublicNavItem) {
 }
 
 function MenuLink({ item, className = "", onClick }: { item: PublicNavItem; className?: string; onClick?: () => void }) {
-  const isAdmin = item.href?.startsWith("/admin") ?? false;
   return (
     <Link
       href={item.href ?? "#"}
-      target={isAdmin ? "_blank" : undefined}
-      rel={isAdmin ? "noopener noreferrer" : undefined}
       onClick={onClick}
       className={className}
     >
-      {isAdmin ? <Settings size={16} aria-hidden="true" /> : null}
       {item.label}
     </Link>
   );
@@ -167,7 +118,6 @@ export function PublicDesktopNavigation({ headerOverImage = false }: { headerOve
     >
       {publicNavItems.map((item) => {
         const active = isActive(pathname, item);
-        const isAdmin = item.href?.startsWith("/admin") ?? false;
 
         if (!item.children) {
           return (
@@ -180,11 +130,9 @@ export function PublicDesktopNavigation({ headerOverImage = false }: { headerOve
                   ? headerOverImage
                     ? "text-[#f2f3f4]"
                     : "text-violet-700"
-                  : isAdmin
-                    ? "ml-2 rounded-full border border-[var(--gold-400)] bg-violet-600 px-5 text-white shadow-[0_8px_18px_rgba(124,58,237,0.25)] hover:bg-violet-700"
-                    : headerOverImage
-                      ? "hover:text-white"
-                      : "hover:text-violet-700",
+                  : headerOverImage
+                    ? "hover:text-white"
+                    : "hover:text-violet-700",
               ].join(" ")}
             />
           );
@@ -259,43 +207,64 @@ export function PublicDesktopNavigation({ headerOverImage = false }: { headerOve
   );
 }
 
-export function PublicMobileNavigation({ headerOverImage = false, onNavigate }: { headerOverImage?: boolean; onNavigate: () => void }) {
+export function PublicMobileNavigation({ onNavigate }: { headerOverImage?: boolean; onNavigate: () => void }) {
+  const [menuStack, setMenuStack] = useState([{ label: "Main menu", items: publicNavItems }]);
+  const currentMenu = menuStack[menuStack.length - 1];
+
   return (
-    <nav
-      aria-label="Mobile navigation"
-      className={["flex max-h-[70vh] flex-col gap-1 overflow-y-auto text-sm font-medium", headerOverImage ? "text-white" : "text-slate-700"].join(" ")}
-    >
-      {publicNavItems.map((item) =>
-        item.children ? (
-          <details key={item.label} className="border-b border-slate-100">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-2 py-3 font-semibold [&::-webkit-details-marker]:hidden">
-              {item.label}
-              <ChevronDown size={16} />
-            </summary>
-            <div className="space-y-1 pb-2 pl-3">
-              {item.children.map((child) =>
-                child.children ? (
-                  <details key={child.label}>
-                    <summary className="flex cursor-pointer list-none items-center justify-between px-2 py-2 font-medium [&::-webkit-details-marker]:hidden">
-                      {child.label}
-                      <ChevronDown size={14} />
-                    </summary>
-                    <div className="space-y-1 border-l border-violet-200 pl-2">
-                      {child.children.map((nested) => (
-                        <MenuLink key={nested.label} item={nested} onClick={onNavigate} className="block px-2 py-2 text-sm" />
-                      ))}
-                    </div>
-                  </details>
-                ) : (
-                  <MenuLink key={child.label} item={child} onClick={onNavigate} className="block px-2 py-2 text-sm" />
-                ),
-              )}
-            </div>
-          </details>
+    <nav aria-label="Mobile navigation" className="flex max-h-[75dvh] flex-col text-sm font-medium text-slate-700">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        {menuStack.length > 1 ? (
+          <button
+            type="button"
+            onClick={() => setMenuStack((stack) => stack.slice(0, -1))}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 font-semibold transition hover:bg-violet-50"
+          >
+            <ArrowLeft size={17} aria-hidden="true" />
+            Back
+          </button>
         ) : (
-          <MenuLink key={item.label} item={item} onClick={onNavigate} className="flex items-center gap-2 border-b border-slate-100 px-2 py-3" />
-        ),
-      )}
+          <p className="px-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Choose a section</p>
+        )}
+        {menuStack.length > 1 ? (
+          <p className="min-w-0 flex-1 truncate text-right text-xs text-slate-500">{currentMenu.label}</p>
+        ) : null}
+        <button
+          type="button"
+          onClick={onNavigate}
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 font-semibold transition hover:bg-violet-50"
+        >
+          <X size={17} aria-hidden="true" />
+          Close menu
+        </button>
+      </div>
+
+      <div className="space-y-2 overflow-y-auto overscroll-contain pb-2">
+        {currentMenu.items.map((item) => {
+          if (item.children) {
+            const childItems = item.children;
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => setMenuStack((stack) => [...stack, { label: item.label, items: childItems }])}
+                className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-base font-semibold transition hover:border-violet-200 hover:bg-violet-50"
+              >
+                <span>{item.label}</span>
+                <ChevronRight size={19} aria-hidden="true" className="shrink-0" />
+              </button>
+            );
+          }
+          return (
+            <MenuLink
+              key={item.label}
+              item={item}
+              onClick={onNavigate}
+              className="flex min-h-12 items-center rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-800 transition hover:border-violet-200 hover:bg-violet-50"
+            />
+          );
+        })}
+      </div>
     </nav>
   );
 }

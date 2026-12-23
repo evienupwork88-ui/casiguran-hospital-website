@@ -4,7 +4,7 @@
 
 **Stack recap:** Next.js + TypeScript + Tailwind (frontend) · Node.js + Express + TypeScript REST API (backend) · Supabase (Postgres + Storage **only** — used server-side only) · Authentication is handled entirely in Express: bcrypt password hashes in `admin_users` + opaque, cookie-based server sessions with CSRF protection and role-based access control (see Section 6).
 
-**Change log:** v1 locked in the following decisions after review — document-based org chart confirmed, `services.department` kept optional/nullable pending hospital input, custom bcrypt/session auth instead of Supabase Auth, new `pages` table added for Mandate/About/Hospital History/Vision/Mission/Service Pledge/Key Officials with Vision and Mission stored as separate rows and Key Officials separate from the organizational chart, optional `description` added to `documents`.
+**Change log:** v1 locked in the following decisions after review — document-based org chart confirmed, custom bcrypt/session auth instead of Supabase Auth, new `pages` table added for Mandate/About/Hospital History/Vision/Mission/Service Pledge with Vision and Mission stored as separate rows, optional `description` added to `documents`.
 
 ---
 
@@ -43,7 +43,6 @@ frontend/
 │   │   ├── hospital-history/page.tsx
 │   │   ├── vision-mission/page.tsx
 │   │   ├── vision-mission/page.tsx       # Vision / Mission / Service Pledge
-│   │   ├── services/page.tsx
 │   │   ├── news/page.tsx
 │   │   ├── news/[slug]/page.tsx
 │   │   ├── announcements/page.tsx
@@ -58,7 +57,6 @@ frontend/
 │       ├── announcements/...
 │       ├── events/...
 │       ├── documents/...
-│       ├── services/...
 │       ├── pages/{page.tsx, [id]/edit/page.tsx}    # About / Hospital History / Vision / Mission / Service Pledge
 │       ├── settings/page.tsx
 │       └── users/page.tsx          # role-gated: admin only
@@ -68,7 +66,7 @@ frontend/
 │   └── ui/                         # shared primitives (Button, Badge, Input, Modal)
 ├── lib/
 │   ├── api/                        # ALL fetch calls live here — one file per domain
-│   │   ├── news.ts, announcements.ts, events.ts, documents.ts, services.ts, pages.ts, auth.ts
+│   │   ├── news.ts, announcements.ts, events.ts, documents.ts, pages.ts, auth.ts
 │   ├── types/                      # TS types mirroring backend response shapes
 │   └── utils/
 ├── styles/globals.css              # Tailwind + design tokens as CSS variables
@@ -79,7 +77,7 @@ frontend/
 
 **Where API calls live:** exclusively in `lib/api/*`. No component or page ever calls `fetch()` directly. Each file wraps the calls for one backend domain (base URL, `credentials: 'include'` for cookies, consistent error shape). This is the single place that would change if the API's base URL or response format ever shifts.
 
-**A deliberate non-decision:** Next.js supports its own `app/api/*` route handlers. We will **not** use them for business logic — doing so would quietly recreate a second backend and blur the clean frontend/backend separation you asked for. The only thing `middleware.ts` does is a cheap, UX-level redirect (no valid-looking session cookie → bounce to `/admin/login`). It is *not* a security boundary — the real authorization check happens on every request inside Express, because middleware running at the edge can't be trusted as the sole gatekeeper.
+**A deliberate non-decision:** Next.js supports its own `app/api/*` route handlers. We will **not** use them for business logic — doing so would quietly recreate a second backend and blur the clean frontend/backend separation you asked for. The Next.js `proxy.ts` checks the backend session before rendering protected admin pages, but the backend remains the authorization boundary: every admin API independently validates the opaque session and role. Configure the shared session-cookie domain if frontend and API are deployed on separate subdomains.
 
 **Loading / error / empty states:** every data-driven view needs three explicit states, not just a happy path:
 - **Loading** — a skeleton or spinner (Next.js `loading.tsx` per route segment for server-rendered public pages; local `status` state for client-rendered admin forms/tables).
@@ -101,8 +99,8 @@ backend/
 │   ├── routes/
 │   │   ├── index.ts
 │   │   ├── auth.routes.ts
-│   │   ├── public/  (news, announcements, events, documents, services, settings).routes.ts
-│   │   └── admin/   (news, announcements, events, documents, services, settings, users, media).routes.ts
+│   │   ├── public/  (news, announcements, events, documents, settings).routes.ts
+│   │   └── admin/   (news, announcements, events, documents, settings, users, media).routes.ts
 │   ├── controllers/                # parse request, call service, shape response — no business logic
 │   ├── services/                   # actual business logic + queries live here
 │   ├── middleware/
@@ -126,30 +124,30 @@ backend/
 
 ## 4. Database Design (conceptual — no SQL yet)
 
-Kept intentionally minimal: **9 tables**. No separate org-chart table — the org chart is a `documents` row with `category = 'org_chart'` (the hospital supplies the official PDF/image; nothing about departments, positions, or personnel is modeled or invented — see the note under `documents` below). No separate table for About/Vision/Mission either — those live in the new `pages` table.
+Kept intentionally minimal: **11 operational tables**, plus `audit_logs` for admin accountability and security events. No separate org-chart table — the org chart is a `documents` row with `category = 'org_chart'` (the hospital supplies the official PDF/image). Key Officials uses its own four structured leadership profiles; it does not infer details from the organizational chart. About/Vision/Mission and similar editorial content live in the `pages` table.
 
 ### `admin_users`
 - **Purpose:** hospital staff/admin accounts that can log into the CMS.
-- **Key fields:** `id`, `email` (unique), `password_hash` (bcrypt), `full_name`, `role` (`admin` \| `editor`), `is_active`, `created_at`, `last_login_at`.
+- **Key fields:** `id`, `email` (unique), `password_hash` (bcrypt), `first_name`, `middle_name`, `last_name`, `name_extension`, `full_name` (derived compatibility value), `role` (`admin` \| `editor`), `is_active`, `created_at`, `last_login_at`.
 - **Relationships:** referenced by `sessions.admin_user_id` and by `author_id`/`uploaded_by` columns on content tables.
-- **Required:** `email`, `password_hash`, `full_name`, `role`.
+- **Required:** `email`, `password_hash`, `first_name`, `last_name`, `role`.
 - **Publicly visible:** none by default (optionally just `full_name` as a news byline — a call we can make later).
 - **Admin-only:** everything, `password_hash` above all — it's never returned in any API response, including to the account's own owner.
-- **Note:** at launch this table will hold exactly one row (you, as `admin`). `editor` rows get added later through the Users endpoints once hospital staff are ready to help manage content.
+- **Note:** a database unique index allows exactly one `admin` role; migration 0011 preserves the admin with the most recent login and demotes any additional admins to editors. The user-management UI only creates editors, and multiple editors are allowed.
 
 ### `sessions`
 - **Purpose:** server-side session store so logins are revocable, not just stateless tokens.
-- **Key fields:** `id` (random token, stored hashed), `admin_user_id`, `user_agent`, `ip_address`, `created_at`, `expires_at`, `revoked_at`.
+- **Key fields:** `id` (random token, stored hashed), `admin_user_id`, `user_agent`, `ip_address`, `created_at`, `last_activity_at`, `expires_at`, `revoked_at`.
 - **Relationships:** belongs to `admin_users`.
 - **Required:** `admin_user_id`, `expires_at`.
 - **Publicly visible / admin-only:** entirely internal; not exposed via any CRUD UI (a future "log out all devices" feature could read it).
 
 ### `news_posts`
-- **Purpose:** news articles for the public News section.
-- **Key fields:** `id`, `title`, `slug` (unique), `excerpt`, `body`, `cover_image_url`, `status` (`draft`\|`published`), `published_at`, `author_id`, `created_at`, `updated_at`.
+- **Purpose:** public News and Updates feed previews; an optional `external_url` links a preview to the original social post, otherwise the news item opens as an on-site article. News posts and announcements keep their separate data models and APIs but share one public feed and one Admin manager.
+- **Key fields:** `id`, `title`, `slug` (unique), `excerpt`, `body`, `cover_image_url`, `external_url`, `status` (`draft`\|`published`), `published_at`, `author_id`, `created_at`, `updated_at`.
 - **Relationships:** `author_id → admin_users`.
 - **Required:** `title`, `slug`, `body`, `status`.
-- **Publicly visible:** `title`, `slug`, `excerpt`, `body`, `cover_image_url`, `published_at` — **only where `status = published`**.
+- **Publicly visible:** `title`, `slug`, `excerpt`, `body`, `cover_image_url`, `external_url`, `published_at` — **only where `status = published`**.
 - **Admin-only:** `status`, `author_id`, anything still in `draft`.
 
 ### `announcements`
@@ -170,20 +168,12 @@ Kept intentionally minimal: **9 tables**. No separate org-chart table — the or
 
 ### `documents`
 - **Purpose:** downloadable public files — reports, citizen's charter, procurement notices, **and the org chart** (as `category = 'org_chart'`).
-- **Key fields:** `id`, `title`, `description` (optional), `category` (`report`\|`org_chart`\|`policy`\|`citizens_charter`\|`development_plan`\|`other`), `file_path` (Storage key, not a raw public URL), `file_size`, `mime_type`, `status`, `published_at`, `uploaded_by`, `created_at`.
+- **Key fields:** `id`, `title` (defaults to category label when omitted), `description` (optional), `category` (`report`\|`org_chart`\|`policy`\|`citizens_charter`\|`development_plan`\|`patient_rights`\|`other`), `file_path` (Storage key, not a raw public URL), `file_size`, `mime_type`, `status`, `published_at`, `uploaded_by`, `created_at`.
 - **Relationships:** `uploaded_by → admin_users`.
 - **Required:** `title`, `category`, `file_path`, `status`. `description` is nullable — a plain filename-style title is enough to publish.
 - **Publicly visible:** `title`, `description`, `category`, `published_at`, and a generated download link — published only. The raw `file_path` itself is never handed to the client directly (see Section 8).
 - **Admin-only:** `file_path`, `uploaded_by`, `status`, `file_size`/`mime_type`.
 - **Org chart specifics:** the hospital provides the official file as-is — no departments, positions, hierarchy, or names are modeled or entered by hand. "Replacing" the chart later just means an admin/editor uploads a new file against the same `category = 'org_chart'` entry; whether that updates the existing row's `file_path` or archives the old row and inserts a new one is a small implementation detail for Phase 7, not a schema question.
-
-### `services`
-- **Purpose:** hospital departments/services listing (OPD, ER, Laboratory, etc.).
-- **Key fields:** `id`, `name`, `description`, `department` (optional), `icon_or_image_url` (optional), `display_order`, `is_active`, `created_at`, `updated_at`.
-- **Required:** `name`, `description`.
-- **Publicly visible:** `name`, `description`, `department` (if set), `icon_or_image_url` (if set), `display_order` — active only.
-- **Admin-only:** `is_active`, timestamps.
-- **Note on `department`:** nullable for v1 — how the hospital actually groups its services hasn't been confirmed, so the field exists in the schema but isn't required or assumed. If the hospital later confirms real groupings, the Services page can switch from a flat list to grouped sections without a schema change — just start populating the column.
 
 ### `site_settings`
 - **Purpose:** single-row table for global public info (address, phone, email, Facebook link, office hours, map embed).
@@ -194,19 +184,28 @@ Kept intentionally minimal: **9 tables**. No separate org-chart table — the or
 
 ### `pages`
 - **Purpose:** long-form institutional content — About, Hospital History, Vision, Mission, Service Pledge, and any future one-off page the hospital asks for — without needing a new table each time.
-- **Key fields:** `id`, `slug` (unique — `mandate`, `about`, `hospital-history`, `vision`, `mission`, `service-pledge`, `key-officials`), `title`, `body`, `updated_at`, `updated_by`.
+- **Key fields:** `id`, `slug` (unique — `mandate`, `about`, `hospital-history`, `vision`, `mission`, `service-pledge`), `title`, `body`, optional `cover_image_path` for the Hospital History background photo, `updated_at`, `updated_by`.
 - **Relationships:** `updated_by → admin_users`.
 - **Required:** `slug`, `title`, `body`.
 - **Publicly visible:** `slug`, `title`, `body`.
 - **Admin-only:** `updated_at`, `updated_by`.
 - **Why this instead of `site_settings`:** `site_settings` is structured, single-value config (a phone number, an address) rendered into fixed UI slots. About/Hospital History/Vision/Mission is editorial prose that changes shape and grows over time — letting `site_settings` absorb it would mean adding a new text column every time the hospital wants one more page, which is the kind of accretion this review was meant to catch. `pages` absorbs all of that with zero future schema changes: a new page is just a new row.
+
+### `key_officials`
+- **Purpose:** the four fixed leadership profiles shown on the public Key Officials page.
+- **Key fields:** `id`, `slug` (`chief-of-hospital`, `medical-service`, `nursing-services`, `out-patient-service`), `first_name`, `middle_name`, `last_name`, `name_extension`, `name` (derived compatibility value), `position`, `photo_path` (Supabase Storage key), `display_order`, `updated_at`, `updated_by`.
+- **Required:** one seeded row for each of the four slots; names and photos remain empty until provided by the hospital.
+- **Publicly visible:** `name`, `position`, photo URL (short-lived signed link), and order.
+- **Admin-only:** `photo_path`, `updated_at`, `updated_by`.
 - **Content provenance (applies to `hospital-history` specifically, same principle as the org chart):** the body text must come from the hospital, not be drafted or inferred. Until the hospital provides and approves the actual history, the seeded row ships with clearly-labeled placeholder text (e.g. "Content pending from Casiguran District Hospital") — never invented dates, founders, or milestones.
 - **One naming note, not a decision made for you:** you referred to this page as "Hospital History / Kasaysayan ng Ospital." The current `pages` schema holds one `title` and one `body` per row — fine if the Filipino name is just a subtitle/label on an otherwise single-language page, but a genuine bilingual version (separate English and Filipino body text) would need either two rows (`hospital-history-en` / `hospital-history-fil`) or per-locale columns — a small but real schema choice, not something to assume silently. Flagged in "Still open" below rather than decided here.
 
-### `audit_logs` *(recommended, but deferrable to Phase 8 — not needed to start building)*
-- **Purpose:** accountability trail — who published, edited, or deleted what.
-- **Key fields:** `id`, `admin_user_id`, `action`, `entity_type`, `entity_id`, `metadata` (jsonb), `created_at`.
-- **Publicly visible:** none. **Admin-only**, and arguably visible only to the `admin` role, not `editor`.
+### `audit_logs`
+- **Purpose:** accountability and incident-response trail for admin changes, authentication events, and denied admin API requests.
+- **Key fields:** `id`, nullable `actor_id` and `actor_email`, `event_type`, `action`, `method`, `route`, `status_code`, `ip_address`, `user_agent`, and `occurred_at`. Request bodies, passwords, and tokens are never recorded.
+- **Publicly visible:** none. Reading the history is restricted to the `admin` role. Migration 0058 makes both request and database audit records append-only for application roles and queues each event for a separate Cloudflare R2 archive.
+- **Monthly review:** the Admin Audit History provides monthly event totals, daily activity, HTTP 401/403/other 4xx/5xx counts, and failed login/MFA counts. Admins can retrieve a selected month’s records in the UI (defaulting to the newest 100 rows for performance), and can export the full month as a paginated PDF for official record-keeping.
+- **Alerting and archive limits:** five failed login/MFA events or ten denied admin requests from one IP within 15 minutes create an Admin-only in-app alert and a queued email to active Admins. R2 writes use unique keys, SHA-256 metadata, conditional create, and retry; R2 does not support S3 Object Lock, so the archive is separate but not WORM/immutable against someone with delete credentials.
 
 ---
 
@@ -218,8 +217,95 @@ Split by prefix so auth/rate-limit/CORS policy is easy to reason about per zone:
 | Method | Endpoint | Purpose | Auth | Role |
 |---|---|---|---|---|
 | POST | `/api/auth/login` | Verify credentials, start a session | none | — |
+| POST | `/api/auth/forgot-password` | Send a time-limited email OTP | none | — |
+| POST | `/api/auth/reset-password` | Verify OTP and replace password | none | — |
 | POST | `/api/auth/logout` | End the current session | required | any |
 | GET | `/api/auth/me` | Return current user (id, name, role) | required | any |
+
+### Admin Audit History
+| Method | Endpoint | Purpose | Auth | Role |
+|---|---|---|---|---|
+| GET | `/api/admin/audit-logs?month=YYYY-MM&limit=100` | Return request audit events for the selected Manila calendar month; defaults to the newest 100 rows and can be raised to 5000 for historical review | required | admin |
+| GET | `/api/admin/audit-logs/stats?month=YYYY-MM` | Return event totals and daily counts for the selected Manila calendar month | required | admin |
+| GET | `/api/admin/audit-logs/export?month=YYYY-MM` | Download the complete request audit events for the selected month as PDF for official record retention | required | admin |
+
+### Public General Inquiries
+| Method | Endpoint | Purpose | Auth | Role |
+|---|---|---|---|---|
+| POST | `/api/contact` (also `/api/public/contact-messages`) | Submit a general inquiry after server-side validation, rate limiting, and Turnstile verification; deliver to the central hospital email | none | — |
+
+The Admin header polls notifications every 30 seconds while visible. The public Contact form collects only the sender's name, one email or cellphone number, inquiry category, and plain-text message. The backend validates and sanitizes all fields, rejects a honeypot, applies the database-backed limit of one submission per IP per five-minute window, and verifies a Cloudflare Turnstile token (including its action and hostname) before sending. IPs in the shared progressive throttle are HMAC-hashed; inquiry content and raw IP/user-agent are not written to the website database. A successful response is returned only after Gmail SMTP accepts the configured recipient. The email goes to `CONTACT_INQUIRY_EMAIL_TO`, with no automatic departmental forwarding and no website database copy. Authorized hospital staff review and forward inquiries manually from the central mailbox.
+
+Use dedicated inquiry settings so the Contact form does not change existing system email: `CONTACT_GMAIL_SMTP_USER` and its Google App Password in `CONTACT_GMAIL_SMTP_APP_PASSWORD`, `CONTACT_INQUIRY_EMAIL_TO` for the official receiving address, and `TURNSTILE_SECRET_KEY` on the backend. Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` when building the frontend. `CORS_ALLOWED_ORIGINS` must include the website origin because the backend checks the verified Turnstile hostname against that allowlist. Gmail accepting a message does not guarantee final inbox delivery. Before launch, the hospital must publish its responsible privacy contact and approved retention details; the form does not invent these organizational policies.
+
+Migration 0065 deletes legacy database-backed Contact Messages from the active database and drops the unused `contact_messages` table. Managed backups may retain earlier snapshots until their retention period expires.
+
+### Admin Notifications
+| Method | Endpoint | Purpose | Auth | Role |
+|---|---|---|---|---|
+| GET | `/api/admin/notifications` | Return role-appropriate change-request and security notifications | required | editor, admin |
+| POST | `/api/admin/notifications/read` | Mark current role-appropriate notifications as read | required + CSRF | editor, admin |
+
+### Emergency Department Bed Occupancy
+| Method | Endpoint | Purpose | Auth | Role |
+|---|---|---|---|---|
+| GET | `/api/public/emergency-department/occupancy` | Return the current de-identified occupancy count, or `null` when the Sheet sync is stale | none | — |
+| POST | `/api/integrations/emergency-department/occupancy` | Receive only the current active-patient count from the bound Google Apps Script | bearer secret | integration |
+
+The bound Google Apps Script reads only the `ER ARRIVAL DATE`, `ER ARRIVAL TIME`,
+`ER EXIT DATE`, and `ER EXIT TIME` columns. A row is active when both arrival
+fields are present and both exit fields are not yet present. It sends only the
+count to the backend; patient names and other sheet fields are never sent to or
+stored by the website. An edit trigger syncs relevant changes and a one-minute
+trigger reconciles the count. The public page refreshes every 30 seconds and
+shows occupancy as unavailable after three minutes without a successful sync.
+The CMS no longer has a manual occupancy control. Green is 0–1 occupied beds,
+yellow is 2, and red with a motion-safe pulse is 3 or more.
+
+### FAQs
+| Method | Endpoint | Purpose | Auth | Role |
+|---|---|---|---|---|
+| GET | `/api/faqs?active=true` | Return active FAQs in display order; cached for five minutes | none | — |
+| GET | `/api/admin/faqs` | List all FAQs | required | editor, admin |
+| POST | `/api/admin/faqs` | Create FAQ | required | editor, admin |
+| PUT | `/api/admin/faqs/:id` | Update FAQ | required | editor, admin |
+| PATCH | `/api/admin/faqs/:id/archive` | Deactivate FAQ without deleting it | required | editor, admin |
+
+The Contact page FAQ assistant searches only published FAQ questions and answers in the browser; it does not use a generative model or save chat queries. Unanswered questions can be sent through the existing privacy-noticed form to the central hospital mailbox.
+
+### Medical Activities and Patient Registration
+| Method | Endpoint | Purpose | Auth | Role |
+|---|---|---|---|---|
+| GET | `/api/public/medical-activities` | List published activities and public availability only | none | — |
+| GET | `/api/public/medical-activities/:id` | Get a published activity, never patient records | none | — |
+| POST | `/api/public/medical-activities/:activityId/registrations` | Submit a new-patient registration; rate-limited and requires configured server-side encryption | none | — |
+| POST | `/api/public/medical-activities/registrations/status` | Check status using a high-entropy private reference; returns no patient identity | none | — |
+| GET/POST/PUT | `/api/admin/medical-activities` | Manage activity details, publication, registration windows, and capacity | required + MFA + CSRF for mutations | admin, editor |
+| DELETE | `/api/admin/medical-activities/:id` | Delete an activity and permanently delete its linked registrations after explicit confirmation | required + MFA + CSRF | admin, editor |
+| GET | `/api/admin/medical-activities/registrations` | Search and review encrypted registration records | required + MFA | admin, editor |
+| POST | `/api/admin/medical-activities/registrations/:id/approve` | Atomically approve and reserve a slot | required + MFA + CSRF | admin, editor |
+| POST | `/api/admin/medical-activities/registrations/:id/decline` | Decline with a required reason | required + MFA + CSRF | admin, editor |
+| POST | `/api/admin/medical-activities/registrations/:id/cancel` | Cancel an approved registration and free its slot | required + MFA + CSRF | admin, editor |
+| PUT | `/api/admin/medical-activities/registrations/:id/attendance` | Record arrival, attendance, absence, and optional queue number | required + MFA + CSRF | admin, editor |
+| POST | `/api/admin/medical-activities/registrations/follow-ups` | Add an existing patient after staff verify hospital records | required + MFA + CSRF | admin, editor |
+| GET | `/api/admin/medical-activities/registrations/export.csv` | Export only filtered records for authorized staff | required + MFA | admin, editor |
+
+Migrations 0074–0079 create reusable activities and permanent registration records. Patient fields, individual name parts, and references are AES-256-GCM encrypted in the database; a separate HMAC of the reference is used for lookup, and only the reference holder can check status. New records store first, middle, last, and extension in separate encrypted columns; a display full name is assembled by the API, while the legacy full-name column is only read for older records. Registration and status endpoints return no patient name, contact, address, or medical details. The backend key is `MEDICAL_DATA_ENCRYPTION_KEY` (base64-encoded 32-byte key); it must remain server-side. Admin and Editor accounts can access these records, as explicitly selected for this module; the existing roles are not clinical roles. The registration form collects last name, first name, optional middle name, and optional name extension separately.
+
+Migration 0079 blocks exact active duplicate registrations for the same activity when normalized full name, date of birth, and normalized contact number all match. The API rejects these before insertion and a partial unique database index protects against concurrent requests. Declined and cancelled registrations may be retried; fuzzy matches remain flagged for staff review rather than being automatically blocked.
+
+Migration 0075 sets all existing medical activity registration expiration values to PostgreSQL `infinity`, enforces that for future inserts/updates, and makes the old purge RPC a no-op. Registration and follow-up records are not automatically deleted; the legacy retention-policy table is ignored. However, an Admin/Editor-confirmed activity deletion cascades to and permanently deletes its linked registrations from the active database under migration 0077; configured backups may retain copies until they expire. The public privacy notice explains permanent retention unless the activity is explicitly deleted. Permanent storage increases privacy and breach impact, so access must remain restricted and the hospital must govern its records and backups. Records deleted before migration 0075 cannot be restored by it. No database or application seed creates fake event dates or capacities; Admin can create the eye-check-up template with 30 slots, and must set the consultation/surgical activity capacity independently.
+
+Email updates are opt-in, require a patient-provided email, and use the existing server-side Gmail SMTP account. Submission, approval, decline, cancellation, and important activity-detail changes trigger email notifications; update messages include the public activity details link. The Admin save response reports SMTP acceptance counts, not guaranteed final delivery, and warns if recipient lookup or sending fails. No SMS provider is configured. Decline/approval status remains available through the private reference lookup.
+
+### Editor Change Approval
+Editor-created or edited public content, including uploads and deletes, is queued as a change request. The existing `admin` role is the Super Admin and can inspect readable proposed values, then approve and apply or reject from the notification center. Each proposal also queues an email to active Admins; durable retry state prevents missed delivery during temporary SMTP failures. Admins get an overall notification view for pending proposals and security alerts. Editors get notifications only for rejected requests they submitted, including the Admin's reason when provided, with persistent unread/read state. Admin actions remain immediate. Staged uploads are held in a private `cdh-approval-staging` bucket until applied or rejected. Migration 0062 adds Editor rejection read state; migration 0063 adds proposal email delivery state.
+| Method | Endpoint | Purpose | Auth | Role |
+|---|---|---|---|---|
+| GET | `/api/admin/change-requests` | List pending and approved-but-not-applied editor requests | required | admin |
+| POST | `/api/admin/change-requests/:id/approve` | Approve a proposed change before applying it | required | admin |
+| POST | `/api/admin/change-requests/:id/reject` | Reject a proposed change with an optional reason | required | admin |
+| GET | `/api/admin/change-requests/:id/files/:index` | Retrieve a private staged file for application | required | admin |
 
 ### News
 | Method | Endpoint | Purpose | Auth | Role |
@@ -247,16 +333,7 @@ Same shape as News (list/detail public + full admin CRUD), same role pattern: **
 
 *No separate "organizational information" endpoint exists — it's `/api/public/documents?category=org_chart`, consistent with the minimal-tables decision in Section 4.*
 
-### Services
-| Method | Endpoint | Purpose | Auth | Role |
-|---|---|---|---|---|
-| GET | `/api/public/services` | List active services | none | — |
-| GET | `/api/admin/services` | List all | required | editor, admin |
-| POST | `/api/admin/services` | Create | required | editor, admin |
-| PUT | `/api/admin/services/:id` | Update | required | editor, admin |
-| DELETE | `/api/admin/services/:id` | Delete | required | admin |
-
-### Pages (Mandate / About / Hospital History / Vision / Mission / Service Pledge / Key Officials)
+### Pages (Mandate / About / Vision / Mission / Service Pledge)
 | Method | Endpoint | Purpose | Auth | Role |
 |---|---|---|---|---|
 | GET | `/api/public/pages/:slug` | Fetch one published page by slug | none | — |
@@ -264,7 +341,19 @@ Same shape as News (list/detail public + full admin CRUD), same role pattern: **
 | GET | `/api/admin/pages/:id` | Get one for editing | required | editor, admin |
 | PUT | `/api/admin/pages/:id` | Update title/body | required | editor, admin |
 
-*No `POST`/`DELETE` for v1 — the initial set of pages (`mandate`, `about`, `hospital-history`, `vision`, `mission`, `service-pledge`, `key-officials`) is seeded once during setup and only ever edited, not created or removed through the CMS. This keeps the feature to exactly what's needed rather than building general-purpose page management nobody asked for.*
+*No `POST`/`DELETE` for v1 — the fixed institutional pages are seeded once during setup. Hospital History content is managed from the Documents admin area because it also requires a background image.*
+
+### Key Officials
+| Method | Endpoint | Purpose | Auth | Role |
+|---|---|---|---|---|
+| GET | `/api/public/key-officials` | List the four public profiles | none | — |
+| GET | `/api/admin/key-officials` | List profiles for management | required | editor, admin |
+| PUT | `/api/admin/key-officials/:slug` | Update name, position, and optional profile photo | required | editor, admin |
+
+Password recovery uses Gmail SMTP with a Google App Password. OTPs are
+stored as keyed hashes, expire after ten minutes, allow at most five
+verification attempts, and successful resets revoke all active sessions
+for the account.
 
 ### Site Settings
 | Method | Endpoint | Purpose | Auth | Role |
@@ -280,7 +369,7 @@ Same shape as News (list/detail public + full admin CRUD), same role pattern: **
 |---|---|---|---|---|
 | GET | `/api/admin/users` | List staff accounts | required | admin |
 | POST | `/api/admin/users` | Create a staff account | required | admin |
-| PUT | `/api/admin/users/:id` | Update role/status | required | admin |
+| PUT | `/api/admin/users/:id` | Update staff profile, password, or active status; role is immutable | required | admin |
 | DELETE | `/api/admin/users/:id` | Deactivate (soft-delete preferred) | required | admin |
 
 ### Media
@@ -295,7 +384,7 @@ Same shape as News (list/detail public + full admin CRUD), same role pattern: **
 
 **Roles: exactly two — `admin` and `editor`. No `viewer`.**
 
-Reasoning: the public site is already fully readable without an account, so there's no scenario here that needs "logged-in but read-only" access — that's what a `viewer` role is normally for. Adding one now would be a role with nothing to do. Two roles map cleanly onto real hospital structure: **editor** = day-to-day content staff (creates/edits news, announcements, events, services, documents, pages), **admin** = full system and content-management access, including staff accounts and admin-level settings. At launch there is exactly one account — you, as `admin`. `editor` accounts get created through the Users endpoints once hospital staff are ready to help manage content; the role isn't hypothetical, it's just unused until then.
+Reasoning: the public site is already fully readable without an account, so there's no scenario here that needs "logged-in but read-only" access — that's what a `viewer` role is normally for. Adding one now would be a role with nothing to do. Two roles map cleanly onto real hospital structure: **editor** = day-to-day content staff (creates/edits news, announcements, events, documents, pages), **admin** = full system and content-management access, including staff accounts and admin-level settings. At launch there is exactly one account — you, as `admin`. `editor` accounts get created through the Users endpoints once hospital staff are ready to help manage content; the role isn't hypothetical, it's just unused until then.
 
 **Authentication provider: none — handled directly in Express.** Supabase is used only for Postgres and Storage. Credentials are verified in-house with bcrypt rather than through Supabase Auth, because for a handful of total staff accounts, adding a second, external account system on top of our own `admin_users`/`sessions` tables would be more moving parts for the same result — one account store instead of two, with no loss of security (bcrypt is the same algorithm Supabase Auth uses internally).
 
@@ -306,9 +395,15 @@ Reasoning: the public site is already fully readable without an account, so ther
 4. Express sets **one cookie**: the session token, `HttpOnly`, `Secure` (production), `SameSite=Lax`.
 5. The response body returns only non-sensitive user info (name, role) for the UI — never the raw token, and never the password hash.
 
-**Session maintenance:** every protected request, `requireAuth` reads the cookie, hashes it, looks it up in `sessions`, confirms it's not expired/revoked, confirms the linked `admin_users.is_active`, and attaches `req.user = { id, role }`.
+**Session maintenance:** every protected request, `requireAuth` reads the cookie, hashes it, looks it up in `sessions`, confirms it is not absolutely expired, idle-expired, or revoked, confirms the linked `admin_users.is_active`, and attaches `req.user = { id, role }`. Verified Admin UI sessions expire after 15 minutes without user interaction and retain an 8-hour absolute lifetime. A CSRF-protected heartbeat refreshes activity only for real user input, not background polling.
 
 **Enforcing protected routes:** each admin route declares its own requirements explicitly — `requireAuth` first (401 if missing/invalid), then `requireRole('admin')` or `requireRole('editor','admin')` (403 if wrong role) — rather than a hidden global rule, so it's obvious from reading `routes/admin/*.ts` exactly what a route needs.
+
+**Role authority:** `req.user.role` comes only from the active `admin_users` database row linked to the server-side session; request bodies, browser state, and URL parameters never supply an authorization role. The staff create/update schemas reject unknown fields, and staff creation always writes `editor`. The database prevents role changes through application writes and additional Admin inserts. The initial Admin is operator-provisioned. Admin-only routes include staff management, site settings, audit history, and approval review; the frontend hides these links for Editors as a usability measure, not as the security boundary.
+
+**Sensitive staff edits:** every staff-account update requires a fresh 6-digit authenticator code in addition to the MFA-verified Admin session. The database atomically advances the account's TOTP counter to prevent replay.
+
+**Supabase identity:** this project uses custom Express sessions rather than Supabase Auth. Supabase therefore sees backend database requests as `service_role`, not as the individual staff member. Express resolves and enforces the staff `admin`/`editor` role on every protected API request; the role remains persisted in `public.admin_users`. Do not describe the Supabase database connection role as the logged-in staff role.
 
 **Authorization beyond the route gate:** the main defense is correct route wiring (an editor-safe controller function is never mounted under an admin-only route by mistake) — this is a concrete thing to double-check in code review during Phase 4, since it's a realistic real-world bug class, not a theoretical one.
 
@@ -323,7 +418,8 @@ Each mechanism below is tied to *where* it actually applies — not included jus
 - **SameSite=Lax (not Strict)** — Strict would break an admin clicking a link from outside the site straight into a logged-in `/admin` page, which is a real workflow. Lax still blocks the classic cross-site form-POST CSRF vector, but — as you noted — it does **not** cover every cross-site request path, which is exactly why CSRF tokens are still required below.
 - **CSRF protection** — applies only to state-changing admin requests (POST/PUT/DELETE) that rely on the cookie for auth; public GET endpoints need none. Mechanism: double-submit cookie — a non-HttpOnly `csrf_token` cookie is readable by our own frontend JS and echoed back as a custom header on mutating requests; the server checks the header against the expected value. A cross-site attacker can make the browser attach cookies, but can't read the CSRF cookie's value to forge the header (blocked by same-origin policy).
 - **CORS** — allowlist exactly the deployed frontend origin (and localhost during dev), `credentials: true`, never a wildcard. This only matters for the admin API surface in practice, since public GET endpoints don't carry credentials anyway.
-- **Rate limiting** — strictest on `/api/auth/login` (e.g. ~5–10 attempts per IP per 15 minutes) to blunt brute-force attempts; a lighter general limit on the rest of `/api/*` mainly guards against basic scraping/abuse, since most of that traffic is public and read-only anyway.
+- **Rate limiting** — database-backed progressive cooldowns cover repeated login/MFA failures, password-reset requests, and contact submissions. A lighter fixed limit on the rest of `/api/*` guards against basic scraping/abuse.
+- **Progressive throttling** — five failed login/MFA verifications trigger a 1-minute cooldown, then the next groups of five failures trigger 5 minutes, 15 minutes, and longer up to 24 hours. The sixth password-reset request within 15 minutes, or second contact submission within five minutes, triggers its 1-minute cooldown; subsequent violations escalate to 5 minutes, 15 minutes, and longer. The general API cap remains fixed at 100 requests per minute to avoid penalizing normal use. Migration 0060 enables these cooldowns; optional migration 0061 clears legacy login/MFA lockouts once across the connected Supabase project.
 - **Input validation** — Zod schemas on every endpoint accepting a body or query params that affect a query, enforced server-side in middleware before the controller runs. Frontend form validation is UX only; it stops nothing malicious on its own.
 - **Security headers** — Helmet globally, for sane defaults (`X-Content-Type-Options`, `Referrer-Policy`, HSTS in production, frame-ancestors). The Content-Security-Policy needs specific thought once we pick how to embed the Facebook page and the map — those third-party embeds will need explicit `frame-src`/`connect-src` allowances, which we should decide concretely rather than leaving CSP overly permissive "just in case."
 - **File upload security** — see Section 8.
@@ -370,12 +466,17 @@ No real values — names and purpose only.
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only key — never sent to the frontend |
 | `DATABASE_URL` | Direct Postgres connection, if used alongside the Supabase client |
 | `SESSION_COOKIE_NAME` | Name of the session cookie |
+| `SESSION_COOKIE_DOMAIN` | Optional shared parent domain when frontend and API use different subdomains |
 | `SESSION_SECRET` | Used to hash/sign session and CSRF tokens |
 | `SESSION_TTL_HOURS` | Session lifetime |
+| `SESSION_IDLE_TIMEOUT_MINUTES` | Admin inactivity timeout (default 15 minutes; capped by absolute session lifetime) |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowlist |
-| `RATE_LIMIT_LOGIN_MAX` / `RATE_LIMIT_LOGIN_WINDOW_MINUTES` | Login throttle config |
+| `TIMEZONE` | Display timezone for server-clock clients (default `Asia/Manila`) |
+| `TRUST_PROXY_HOPS` | Trusted reverse-proxy count; set to the exact Hostinger proxy hop count in production |
+| `RATE_LIMIT_PASSWORD_RESET_MAX` / `RATE_LIMIT_PASSWORD_RESET_WINDOW_MINUTES` | Password-reset request threshold and window |
 | `MAX_UPLOAD_IMAGE_MB` / `MAX_UPLOAD_DOC_MB` | Upload size caps |
 | `STORAGE_BUCKET_NAME` | Supabase Storage bucket |
+| `APPROVAL_STAGING_BUCKET_NAME` | Private bucket used to hold files awaiting Super Admin review |
 | `LOG_LEVEL` | Logger verbosity |
 
 **`frontend/.env.local`**
@@ -383,6 +484,10 @@ No real values — names and purpose only.
 |---|---|
 | `NEXT_PUBLIC_API_BASE_URL` | Where the frontend sends API requests |
 | `NEXT_PUBLIC_SITE_NAME` | Display-only config |
+| `ADMIN_PATH` | Admin route prefix; configure the same value in local and production environments |
+| `SESSION_COOKIE_NAME` | Must match the backend name for server-side admin page checks |
+
+Admin paths and `robots.txt` are not authentication mechanisms. Next.js Proxy checks the backend session before rendering protected admin pages, and every admin API independently enforces backend authentication and role checks. If frontend and API use different subdomains, configure the session cookie domain to a common parent so the frontend can verify it server-side.
 
 Note: things like the Facebook page URL, address, and map embed are **content**, not config — they come from `site_settings` via the API, not from environment variables, so the hospital can update them without a redeploy.
 
@@ -400,14 +505,13 @@ Your suggested progression holds up well; I've added one sub-phase (4.5) worth c
 5. **Public website** — Next.js public routes, shared layout/nav/footer, wired to the public API, loading/error/empty states, placeholder content throughout.
 6. **Admin CMS** — Next.js admin shell, login screen, dashboard, CRUD forms per domain, following the Phase 4.5 pattern on the backend as each domain is added.
 7. **File/document management** — Storage integration, upload/download flow, wiring into news/event cover images and the reports/documents page.
-8. **Testing / security hardening** — OWASP checklist pass, CSP tuning for the map/Facebook embeds, rate-limit tuning, a manual "try to break my own auth/CSRF" pass, add `audit_logs` if not already in place.
+8. **Testing / security hardening** — OWASP checklist pass, CSP tuning for the map/Facebook embeds, rate-limit tuning, and a manual "try to break my own auth/CSRF" pass.
 9. **Deployment** — resolve the hosting question, configure production env vars, HTTPS, DNS, backups — then a **hospital review of the fully placeholder-populated site** before any real content goes in.
 
 ---
 
 ## Resolved this session
 - Org chart: document-based (`documents`, `category = 'org_chart'`), no invented structure — confirmed.
-- `services.department`: kept optional/nullable pending hospital input on how services are actually grouped.
 - Roles: `admin` + `editor` confirmed, one `admin` account at launch.
 - Authentication: bcrypt + `admin_users.password_hash` + Express sessions — Supabase Auth dropped from the design.
 - Added `pages` table for About/Vision/Mission/Service Pledge.
@@ -418,9 +522,7 @@ Your suggested progression holds up well; I've added one sub-phase (4.5) worth c
 ## Still open
 - Hosting target for `frontend`/`backend`
 - Draft → published only, or an approval step before publishing
-- Public contact form (needs outbound email) — yes or no for v1
 - Storage access model — Option A (public bucket) vs Option B (private + signed URLs)
-- Whether services should be grouped by department, once the hospital confirms how they actually organize services
 - The hospital's actual logo file, for eventual production use
 - Actual Hospital History text — page ships with placeholder content until the hospital provides and approves it
 - Whether "Hospital History / Kasaysayan ng Ospital" needs true bilingual content (separate EN/FIL text) or is just a bilingual page title over single-language body text

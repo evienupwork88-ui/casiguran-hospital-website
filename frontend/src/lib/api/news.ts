@@ -1,3 +1,6 @@
+import { ApiRequestError, getCsrfToken } from "./auth";
+import { createContentRequest } from "./content-request";
+
 export type NewsItem = {
   id: string;
   title: string;
@@ -5,8 +8,10 @@ export type NewsItem = {
   excerpt: string | null;
   body: string;
   coverImageUrl: string | null;
+  externalUrl: string | null;
   status: "draft" | "published";
   publishedAt: string | null;
+  displayDate: string | null;
   authorId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -18,11 +23,7 @@ async function parseJson<T>(response: Response): Promise<T> {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const error = new Error(data?.error?.message ?? "Request failed") as Error & {
-      status?: number;
-    };
-    error.status = response.status;
-    throw error;
+    throw new ApiRequestError(data?.error?.message ?? "Request failed", response.status);
   }
 
   return data as T;
@@ -65,26 +66,19 @@ export async function createNews(input: {
   excerpt?: string;
   body: string;
   coverImageUrl?: string;
+  externalUrl?: string;
   status?: "draft" | "published";
   publishedAt?: string;
+  displayDate?: string;
+  coverImage?: File | null;
 }): Promise<NewsItem> {
-  const csrfToken = document.cookie
-    .split("; ")
-    .find((cookie) => cookie.startsWith("cdh_csrf="));
-
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-
-  if (csrfToken) {
-    headers["x-csrf-token"] = decodeURIComponent(csrfToken.split("=")[1] ?? "");
-  }
+  const { headers, body } = createContentRequest(input);
 
   const response = await fetch(`${API_BASE_URL}/api/admin/news`, {
     method: "POST",
     credentials: "include",
     headers,
-    body: JSON.stringify(input),
+    body,
   });
 
   const data = await parseJson<{ item: NewsItem }>(response);
@@ -92,14 +86,15 @@ export async function createNews(input: {
 }
 
 function csrfHeaders() {
-  const csrfToken = document.cookie.split("; ").find((cookie) => cookie.startsWith("cdh_csrf="));
+  const csrfToken = getCsrfToken();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (csrfToken) headers["x-csrf-token"] = decodeURIComponent(csrfToken.split("=")[1] ?? "");
+  if (csrfToken) headers["x-csrf-token"] = csrfToken;
   return headers;
 }
 
 export async function updateNews(id: string, input: Partial<Parameters<typeof createNews>[0]>): Promise<NewsItem> {
-  const response = await fetch(`${API_BASE_URL}/api/admin/news/${id}`, { method: "PUT", credentials: "include", headers: csrfHeaders(), body: JSON.stringify(input) });
+  const { headers, body } = createContentRequest(input);
+  const response = await fetch(`${API_BASE_URL}/api/admin/news/${id}`, { method: "PUT", credentials: "include", headers, body });
   const data = await parseJson<{ item: NewsItem }>(response);
   return data.item;
 }

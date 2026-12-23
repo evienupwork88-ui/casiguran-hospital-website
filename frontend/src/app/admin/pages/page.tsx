@@ -3,17 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AdminBadge, AdminButton, AdminCard, AdminEmptyState, AdminField } from "@/components/admin/ui";
 import { getAdminPages, updatePage, type PageItem } from "@/lib/api/pages";
 import { useNotifications } from "@/components/providers/notification-provider";
 
 const pageConfig = [
   { slug: "mandate", label: "Mandate" },
   { slug: "about", label: "About the Hospital" },
-  { slug: "hospital-history", label: "Hospital History" },
   { slug: "vision", label: "Vision" },
   { slug: "mission", label: "Mission" },
   { slug: "service-pledge", label: "Service Pledge" },
-  { slug: "key-officials", label: "Key Officials" },
 ];
 
 export default function AdminPagesPage() {
@@ -23,6 +22,7 @@ export default function AdminPagesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const { showSuccess, showError } = useNotifications();
 
   useEffect(() => {
@@ -60,6 +60,7 @@ export default function AdminPagesPage() {
   async function handleSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setSuccess("");
     setIsSaving(true);
 
     try {
@@ -68,6 +69,7 @@ export default function AdminPagesPage() {
         current.map((page) => (page.slug === saved.slug ? saved : page))
       );
       setForm({ title: saved.title, body: saved.body });
+      setSuccess("Page content updated.");
       showSuccess("Page content updated.", "Saved");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to save page.";
@@ -82,91 +84,95 @@ export default function AdminPagesPage() {
 
   return (
     <AdminShell title="Pages">
-      <div className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-[0_18px_45px_rgba(91,33,182,0.05)]">
-        <div className="mb-6 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-700">Institutional pages</p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-[-0.05em] text-slate-900">Seeded public pages</h2>
+      <p className="mb-4 text-sm leading-6 text-slate-600">
+        Edit the institutional pages displayed on the public website.
+      </p>
+
+      {error ? <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div> : null}
+      {success ? <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{success}</div> : null}
+
+      {isLoading ? (
+        <AdminCard className="py-8 text-center text-slate-600">Loading page content...</AdminCard>
+      ) : selectedPage ? (
+        <>
+          <div className="mb-4 xl:hidden">
+            <AdminField label="Choose a page" htmlFor="mobile-page-select">
+              <select
+                id="mobile-page-select"
+                value={selectedSlug}
+                onChange={(event) => setSelectedSlug(event.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
+              >
+                {pageConfig.map((item) => (
+                  <option key={item.slug} value={item.slug}>{item.label}</option>
+                ))}
+              </select>
+            </AdminField>
           </div>
-        </div>
 
-        <div className="grid gap-6 xl:grid-cols-[260px_1fr]">
-          <aside className="rounded-[24px] border border-slate-200 bg-slate-50 p-4">
-            <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">Pages</p>
-            <div className="space-y-2">
-              {pageConfig.map((item) => (
-                <button
-                  key={item.slug}
-                  type="button"
-                  onClick={() => setSelectedSlug(item.slug)}
-                  className={`w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium transition ${
-                    selectedSlug === item.slug
-                      ? "bg-violet-100 text-violet-800 ring-1 ring-violet-200"
-                      : "text-slate-700 hover:bg-white"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </aside>
+          <div className="grid min-w-0 gap-4 xl:grid-cols-[220px_minmax(0,1fr)]">
+            <aside className="hidden xl:block">
+              <p className="mb-2 text-sm font-semibold text-slate-800">Choose a page</p>
+              <nav aria-label="Public pages" className="space-y-1">
+                {pageConfig.map((item) => (
+                  <button
+                    key={item.slug}
+                    type="button"
+                    aria-current={selectedSlug === item.slug ? "page" : undefined}
+                    onClick={() => setSelectedSlug(item.slug)}
+                    className={`w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                      selectedSlug === item.slug
+                        ? "bg-violet-100 text-violet-900"
+                        : "text-slate-700 hover:bg-violet-50"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </nav>
+            </aside>
 
-          <div className="rounded-[24px] border border-slate-200 bg-white p-5 md:p-6">
-            {isLoading ? (
-              <p className="text-slate-500">Loading page content...</p>
-            ) : selectedPage ? (
-              <>
-                <div className="mb-5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-700">{selectedPage.slug}</p>
-                  <h3 className="mt-2 text-2xl font-semibold tracking-[-0.05em] text-slate-900">{selectedPage.title}</h3>
+            <AdminCard className="min-w-0">
+              <div className="mb-4 flex min-w-0 flex-wrap items-center gap-2">
+                <AdminBadge variant="brand">{selectedPage.slug}</AdminBadge>
+                <h2 className="break-words text-lg font-semibold text-slate-900">{selectedPage.title}</h2>
+              </div>
+              <form onSubmit={handleSave} className="space-y-4">
+                <AdminField label="Page title" htmlFor="page-title" required>
+                  <input
+                    id="page-title"
+                    required
+                    maxLength={200}
+                    value={form.title}
+                    onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
+                  />
+                </AdminField>
+                <AdminField label="Page content" htmlFor="page-content" required>
+                  <textarea
+                    id="page-content"
+                    required
+                    maxLength={20000}
+                    value={form.body}
+                    onChange={(event) => setForm((current) => ({ ...current, body: event.target.value }))}
+                    className="min-h-[220px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500"
+                  />
+                </AdminField>
+                <div className="flex justify-end border-t border-slate-100 pt-4">
+                  <AdminButton type="submit" disabled={isSaving}>
+                    {isSaving ? "Saving..." : "Save changes"}
+                  </AdminButton>
                 </div>
-
-                <form onSubmit={handleSave} className="space-y-5">
-                  <label className="block text-sm font-medium text-slate-700">
-                    Page title
-                    <input
-                      required
-                      value={form.title}
-                      onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
-                      className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white"
-                    />
-                  </label>
-
-                  <label className="block text-sm font-medium text-slate-700">
-                    Page content
-                    <textarea
-                      required
-                      value={form.body}
-                      onChange={(event) => setForm((current) => ({ ...current, body: event.target.value }))}
-                      className="mt-2 min-h-[220px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white"
-                    />
-                  </label>
-                  {error ? (
-                    <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                      {error}
-                    </div>
-                  ) : null}
-
-                  <div className="mt-6 flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={isSaving}
-                      className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-violet-400"
-                    >
-                      {isSaving ? "Saving..." : "Save changes"}
-                    </button>
-                  </div>
-                </form>
-              </>
-            ) : (
-              <p className="text-slate-500">No page content available.</p>
-            )}
+              </form>
+            </AdminCard>
           </div>
-        </div>
-      </div>
+        </>
+      ) : (
+        <AdminEmptyState title="No page content available" />
+      )}
 
       <div className="mt-6">
-        <Link href="/admin/content" className="text-sm font-medium text-violet-700 hover:text-violet-800">
+        <Link href="/admin/content" className="text-sm font-medium text-violet-800 hover:text-violet-900">
           ← Back to content overview
         </Link>
       </div>

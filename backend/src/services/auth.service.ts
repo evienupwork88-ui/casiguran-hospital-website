@@ -1,12 +1,44 @@
-import bcrypt from "bcrypt";
 import { supabase } from "../config/supabase";
 import { AppError } from "../utils/AppError";
+import { verifyPassword } from "./password-hash.service";
+
+export type AdminRole = "admin" | "editor";
 
 export interface AuthenticatedAdmin {
   id: string;
   email: string;
   fullName: string;
-  role: "admin" | "editor";
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  nameExtension: string;
+  role: AdminRole;
+  mfaEnabled: boolean;
+}
+
+function mapAuthenticatedAdmin(admin: Record<string, unknown>): AuthenticatedAdmin {
+  if (admin.role !== "admin" && admin.role !== "editor") {
+    throw new AppError(403, "This account has no valid staff role.", "INVALID_ACCOUNT_ROLE");
+  }
+
+  const firstName = typeof admin.first_name === "string" ? admin.first_name : "";
+  const middleName = typeof admin.middle_name === "string" ? admin.middle_name : "";
+  const lastName = typeof admin.last_name === "string" ? admin.last_name : "";
+  const nameExtension = typeof admin.name_extension === "string" ? admin.name_extension : "";
+  const fullName = [firstName, middleName, lastName, nameExtension].filter(Boolean).join(" ")
+    || (typeof admin.full_name === "string" ? admin.full_name : "");
+
+  return {
+    id: String(admin.id),
+    email: String(admin.email),
+    fullName,
+    firstName,
+    middleName,
+    lastName,
+    nameExtension,
+    role: admin.role,
+    mfaEnabled: admin.mfa_enabled === true,
+  };
 }
 
 /**
@@ -21,8 +53,8 @@ export async function verifyCredentials(
 ): Promise<AuthenticatedAdmin> {
   const { data: admin, error } = await supabase
     .from("admin_users")
-    .select("id, email, password_hash, full_name, role, is_active")
-    .eq("email", email)
+    .select("id, email, password_hash, full_name, first_name, middle_name, last_name, name_extension, role, is_active, mfa_enabled")
+    .eq("email", email.trim().toLowerCase())
     .maybeSingle();
 
   if (error) {
@@ -35,11 +67,11 @@ export async function verifyCredentials(
     // Still run a bcrypt compare against a dummy hash even when the
     // account doesn't exist, so the response time for "unknown email"
     // and "wrong password" is not distinguishably different.
-    await bcrypt.compare(password, "$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidin");
+    await verifyPassword(password, "$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidin");
     throw invalidCredentialsError;
   }
 
-  const passwordMatches = await bcrypt.compare(password, admin.password_hash);
+  const passwordMatches = await verifyPassword(password, admin.password_hash);
   if (!passwordMatches) {
     throw invalidCredentialsError;
   }
@@ -49,27 +81,20 @@ export async function verifyCredentials(
     .update({ last_login_at: new Date().toISOString() })
     .eq("id", admin.id);
 
-  return {
-    id: admin.id,
-    email: admin.email,
-    fullName: admin.full_name,
-    role: admin.role,
-  };
+  return mapAuthenticatedAdmin(admin);
 }
 
 export async function getAdminById(id: string): Promise<AuthenticatedAdmin | null> {
-  const { data: admin } = await supabase
+  const { data: admin, error } = await supabase
     .from("admin_users")
-    .select("id, email, full_name, role, is_active")
+    .select("id, email, full_name, first_name, middle_name, last_name, name_extension, role, is_active, mfa_enabled")
     .eq("id", id)
     .maybeSingle();
 
+  if (error) {
+    throw new Error(`Failed to load authenticated staff role: ${error.message}`);
+  }
   if (!admin || !admin.is_active) return null;
 
-  return {
-    id: admin.id,
-    email: admin.email,
-    fullName: admin.full_name,
-    role: admin.role,
-  };
+  return mapAuthenticatedAdmin(admin);
 }
